@@ -7,7 +7,14 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#2563eb">
   <style>
-    :root { --print-cell-width: 36px; --print-cell-height: 28px; }
+    :root {
+      --print-cell-width: 36px;
+      --print-cell-height: 28px;
+      --print-font-size: 10px;
+      --print-left-col: 34mm;
+      --print-qty-col: 14mm;
+      --print-due-col: 24mm;
+    }
     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f3f6fc; color: #0f172a; }
     .container { max-width: 1280px; margin: 0 auto; padding: 16px; }
     .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
@@ -24,8 +31,9 @@
     th, td { border: 1px solid #dbe2ef; padding: 6px; font-size: .88rem; }
     th { background: #eff6ff; }
     .matrix { table-layout: fixed; width: max-content; }
-    .matrix th, .matrix td { min-width: 40px; text-align: center; padding: 4px; }
+    .matrix th, .matrix td { min-width: 40px; text-align: center; padding: 4px; box-sizing: border-box; }
     .left-col { min-width: 160px; text-align: left !important; }
+    .qty-col { min-width: 74px; background: #f1f5f9; }
     .due-col { min-width: 110px; background: #fef9c3; }
     .primary { background: #2563eb; color: #fff; border-color: #1d4ed8; cursor: pointer; }
     .secondary { background: #e2e8f0; cursor: pointer; }
@@ -52,20 +60,57 @@
     .modal-title { margin: 0 0 8px; font-size: 1rem; }
     .modal-actions { display: flex; gap: 8px; margin-top: 8px; }
 
-    @page { size: A4 landscape; margin: 10mm; }
+    /* 工程セル（外枠のみ着色） */
+    .matrix td.cell-outline { background: #fff; border-width: 2px; border-style: solid; font-weight: 700; }
+    .cell-qty { display: block; font-weight: 700; }
+
+    /* 色プリセット */
+    .preset-btn { flex: 0 0 34px; width: 34px; height: 34px; padding: 0; line-height: 1; }
+    .preset-popover { position: fixed; z-index: 40; display: none; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.22); width: 216px; }
+    .preset-popover.open { display: block; }
+    .preset-title { font-size: .8rem; font-weight: 700; margin-bottom: 6px; color: #334155; }
+    .preset-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .preset-swatch { width: 100%; height: 30px; padding: 0; border-radius: 6px; border: 1px solid #94a3b8; cursor: pointer; }
+    .preset-swatch.is-current { outline: 3px solid #2563eb; outline-offset: 1px; }
+
+    /* 印刷設定 */
+    .val { font-weight: 400; color: #2563eb; font-size: .8rem; }
+    .fit-note { margin-top: 8px; font-size: .85rem; font-weight: 600; }
+    .fit-ok { color: #0f766e; }
+    .fit-ng { color: #b91c1c; }
+    .hint { margin: 6px 0 0; font-size: .82rem; color: #475569; }
+
+    /* 画面上での印刷サイズ確認 */
+    body.print-preview .matrix th, body.print-preview .matrix td {
+      width: var(--print-cell-width); min-width: var(--print-cell-width); max-width: var(--print-cell-width);
+      height: var(--print-cell-height); padding: 1px; font-size: var(--print-font-size);
+      line-height: 1.15; overflow: hidden;
+    }
+    body.print-preview .matrix .left-col { width: var(--print-left-col); min-width: var(--print-left-col); max-width: var(--print-left-col); }
+    body.print-preview .matrix .qty-col { width: var(--print-qty-col); min-width: var(--print-qty-col); max-width: var(--print-qty-col); }
+    body.print-preview .matrix .due-col { width: var(--print-due-col); min-width: var(--print-due-col); max-width: var(--print-due-col); }
+    html[data-print-color='mono'] body.print-preview .matrix td { background: #fff !important; color: #111 !important; }
+    html[data-print-color='mono'] body.print-preview .matrix td.cell-outline { border-color: #111 !important; }
+
     @media print {
       body { background: #fff; }
       h1, .lead, .card:not(.print-target) { display: none !important; }
       .container { max-width: none; padding: 0; }
       .print-target { display: block !important; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }
+      .print-target h2 { display: none !important; }
       #result { overflow: visible; }
       .matrix { width: auto; }
-      .matrix th, .matrix td { width: var(--print-cell-width); min-width: var(--print-cell-width); height: var(--print-cell-height); padding: 2px; font-size: 10px; }
-      .matrix td { line-height: 1.2; vertical-align: middle; overflow: hidden; }
+      .matrix th, .matrix td {
+        width: var(--print-cell-width); min-width: var(--print-cell-width); max-width: var(--print-cell-width);
+        height: var(--print-cell-height); padding: 1px; font-size: var(--print-font-size);
+      }
+      .matrix td { line-height: 1.15; vertical-align: middle; overflow: hidden; }
       .matrix td, .matrix th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .matrix .left-col { width: var(--print-left-col); min-width: var(--print-left-col); max-width: var(--print-left-col); }
+      .matrix .qty-col { width: var(--print-qty-col); min-width: var(--print-qty-col); max-width: var(--print-qty-col); }
+      .matrix .due-col { width: var(--print-due-col); min-width: var(--print-due-col); max-width: var(--print-due-col); }
       html[data-print-color='mono'] .matrix td { background: #fff !important; color: #111 !important; }
-      .left-col { min-width: 34mm; }
-      .due-col { min-width: 24mm; }
+      html[data-print-color='mono'] .matrix td.cell-outline { border-color: #111 !important; }
     }
 
     @media (max-width: 768px) {
@@ -80,54 +125,59 @@
       .inline { font-size: .9rem; }
       input, textarea, button, select { font-size: 16px; }
       .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-      #stepsTable, #ordersTable { min-width: 640px; }
+      #stepsTable, #ordersTable { min-width: 860px; }
+      #maintenanceTable { min-width: 1040px; }
       .matrix th, .matrix td { min-width: 52px; font-size: .78rem; padding: 4px 3px; }
       .left-col { min-width: 120px; }
+      .qty-col { min-width: 60px; }
       .due-col { min-width: 92px; }
     }
   </style>
+  <style id="pageRule">@page { size: A4 landscape; margin: 10mm; }</style>
 </head>
 <body>
 <div class="container">
   <h1>工程逆算スケジューラ</h1>
-  <p class="lead">複数注文をまとめて表示。納期と作業手順（色付き）を登録し、日付スケールで残作業を見える化します。</p>
+  <p class="lead">複数注文をまとめて表示。納期と作業手順（色付き）を登録し、日付スケールで残作業を見える化します。月次モードでは繰り返しメンテナンスタスクを管理できます。</p>
 
   <section class="card">
     <h2>1) 日付スケール設定</h2>
     <div class="grid">
       <div>
+        <label for="displayMode">表示モード</label>
+        <select id="displayMode">
+          <option value="daily" selected>日次（工程逆算）</option>
+          <option value="monthly">月次（メンテナンス）</option>
+        </select>
+      </div>
+      <div class="daily-only">
         <label for="startDate">表示開始日</label>
         <input type="date" id="startDate">
       </div>
-      <div>
+      <div class="daily-only">
         <label for="horizonDays">横に表示する営業日数</label>
         <input type="number" id="horizonDays" min="5" max="90" value="25">
       </div>
-      <div>
-        <label for="displayMode">表示モード</label>
-        <select id="displayMode">
-          <option value="daily" selected>日次</option>
-          <option value="monthly">月次</option>
-        </select>
-      </div>
-      <div>
+      <div class="monthly-only">
         <label for="monthlyStartMonth">開始月</label>
         <input type="month" id="monthlyStartMonth">
       </div>
-      <div>
+      <div class="monthly-only">
         <label for="horizonMonths">表示月数</label>
-        <input type="number" id="horizonMonths" min="6" max="120" value="24">
+        <input type="number" id="horizonMonths" min="1" max="120" value="24">
       </div>
-      <label class="inline"><input type="checkbox" id="skipWeekend" checked> 土日を除外</label>
+      <label class="inline daily-only"><input type="checkbox" id="skipWeekend" checked> 土日を除外</label>
     </div>
-    <label for="holidayList">追加休日（改行区切り / 例: 2026-02-11）</label>
-    <textarea id="holidayList"></textarea>
-    <div class="row" style="margin-top:6px;">
-      <div>
-        <label for="holidayPicker">カレンダーから追加</label>
-        <input type="date" id="holidayPicker">
+    <div class="daily-only">
+      <label for="holidayList">追加休日（改行区切り / 例: 2026-02-11）</label>
+      <textarea id="holidayList"></textarea>
+      <div class="row" style="margin-top:6px;">
+        <div>
+          <label for="holidayPicker">カレンダーから追加</label>
+          <input type="date" id="holidayPicker">
+        </div>
+        <div><button id="addHoliday" class="secondary" type="button">追加</button></div>
       </div>
-      <div><button id="addHoliday" class="secondary" type="button">追加</button></div>
     </div>
   </section>
 
@@ -146,7 +196,7 @@
       <div><button id="deletePattern" class="danger">削除</button></div>
     </div>
     <div class="scroll"><table id="stepsTable" style="margin-top:10px;">
-      <thead><tr><th style="width:55px;">順</th><th class="reorder-col">並替</th><th>工程名</th><th style="width:120px;">日数</th><th style="width:100px;">色</th><th style="width:80px;">削除</th></tr></thead>
+      <thead><tr><th style="width:48px;">順</th><th class="reorder-col">並替</th><th>工程名</th><th style="width:92px;">日数</th><th style="width:132px;">色</th><th style="width:104px;">塗り方</th><th style="width:140px;">枠内表示</th><th style="width:56px;">削除</th></tr></thead>
       <tbody></tbody>
     </table></div>
     <div class="row" style="margin-top:8px;">
@@ -154,30 +204,33 @@
       <button id="applySample" class="secondary">サンプル復元</button>
     </div>
     <div class="legend" id="legend"></div>
+    <p class="hint">「塗り方」で外枠のみの着色、「枠内表示」で工程セルに数量を表示できます。色は🎨のプリセットから選ぶと揃えやすくなります。</p>
   </section>
 
   <section class="card" id="ordersSection">
     <h2>3) 注文登録（複数件）</h2>
     <div class="scroll"><table id="ordersTable">
-      <thead><tr><th style="width:55px;">No</th><th class="reorder-col">並替</th><th>品名</th><th style="width:150px;">出荷日</th><th style="width:120px;">設定</th><th style="width:180px;">作業パターン</th><th style="width:80px;">削除</th></tr></thead>
+      <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th>品名</th><th style="width:110px;">数量</th><th style="width:150px;">出荷日</th><th style="width:110px;">設定</th><th style="width:160px;">作業パターン</th><th style="width:56px;">削除</th></tr></thead>
       <tbody></tbody>
     </table></div>
     <div class="row" style="margin-top:8px;">
       <button id="addOrder" class="secondary">注文行追加</button>
       <button id="clearOrders" class="danger">注文をクリア</button>
     </div>
+    <p class="hint">品名・数量・出荷日はすべて空欄のままでも出力できます（空行・記入欄として使えます）。「設定」から繰り返し（毎週／第n週／毎月）も指定できます。</p>
   </section>
 
   <section class="card hidden" id="maintenanceSection">
-    <h2>3B) メンテナンスタスク登録</h2>
+    <h2>3B) メンテナンスタスク登録（月次）</h2>
     <div class="scroll"><table id="maintenanceTable">
-      <thead><tr><th style="width:55px;">No</th><th class="reorder-col">並替</th><th>物品名</th><th>タスク</th><th style="width:140px;">開始月</th><th style="width:120px;">周期(月)</th><th style="width:100px;">色</th><th style="width:80px;">削除</th></tr></thead>
+      <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th>物品名</th><th style="width:100px;">数量</th><th>タスク</th><th style="width:140px;">開始月</th><th style="width:110px;">周期(月)</th><th style="width:132px;">色</th><th style="width:104px;">塗り方</th><th style="width:140px;">枠内表示</th><th style="width:56px;">削除</th></tr></thead>
       <tbody></tbody>
     </table></div>
     <div class="row" style="margin-top:8px;">
       <button id="addMaintenanceTask" class="secondary">タスク追加</button>
       <button id="clearMaintenanceTasks" class="danger">タスクをクリア</button>
     </div>
+    <p class="hint">同じ物品名のタスクは1行にまとめて表示されます。物品名・数量・開始月が空欄の行はそのまま空行として出力されます。</p>
   </section>
 
   <section class="card">
@@ -187,14 +240,37 @@
       <button id="exportJson" class="secondary">JSON保存</button>
       <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;">
     </div>
-    <div class="row" style="margin-top:8px;">
+
+    <h2 style="margin-top:14px;">印刷設定</h2>
+    <div class="grid">
       <div>
-        <label for="printCellWidth">印刷セル横幅（24〜72px）</label>
-        <input type="range" id="printCellWidth" min="24" max="72" value="36">
+        <label for="printPaper">用紙サイズ</label>
+        <select id="printPaper">
+          <option value="a4-landscape" selected>A4 横</option>
+          <option value="a4-portrait">A4 縦</option>
+          <option value="a3-landscape">A3 横</option>
+          <option value="a3-portrait">A3 縦</option>
+        </select>
       </div>
       <div>
-        <label for="printCellHeight">印刷セル縦幅（20〜64px）</label>
-        <input type="range" id="printCellHeight" min="20" max="64" value="28">
+        <label for="printMargin">用紙余白（mm）</label>
+        <input type="number" id="printMargin" min="3" max="25" step="1" value="10">
+      </div>
+      <div>
+        <label for="printCellWidth">セル横幅 <span class="val" id="printCellWidthVal">36px</span></label>
+        <input type="range" id="printCellWidth" min="12" max="96" value="36">
+      </div>
+      <div>
+        <label for="printCellHeight">セル縦幅 <span class="val" id="printCellHeightVal">28px</span></label>
+        <input type="range" id="printCellHeight" min="14" max="72" value="28">
+      </div>
+      <div>
+        <label for="printFontSize">印刷文字サイズ <span class="val" id="printFontSizeVal">10px</span></label>
+        <input type="range" id="printFontSize" min="5" max="18" value="10">
+      </div>
+      <div>
+        <label for="printLeftCol">品名列の幅 <span class="val" id="printLeftColVal">34mm</span></label>
+        <input type="range" id="printLeftCol" min="16" max="80" value="34">
       </div>
       <div>
         <label for="printColorMode">印刷カラー</label>
@@ -203,15 +279,32 @@
           <option value="mono">白黒</option>
         </select>
       </div>
-      <div>
-        <label for="printWrapDays">出力折返し</label>
+      <div class="daily-only">
+        <label for="printWrapDays">出力折返し（日次）</label>
         <select id="printWrapDays">
           <option value="none" selected>折返しなし</option>
-          <option value="15">15日で2段</option>
+          <option value="10">10日ごとに段分け</option>
+          <option value="12">12日ごとに段分け</option>
+          <option value="15">15日ごとに段分け</option>
+          <option value="20">20日ごとに段分け</option>
         </select>
       </div>
-      <button id="printPdf" class="secondary">印刷 / PDF出力</button>
+      <div class="monthly-only">
+        <label for="printWrapMonths">出力折返し（月次）</label>
+        <select id="printWrapMonths">
+          <option value="none">折返しなし</option>
+          <option value="6">6ヶ月ごとに段分け</option>
+          <option value="12" selected>12ヶ月ごとに段分け</option>
+          <option value="24">24ヶ月ごとに段分け</option>
+        </select>
+      </div>
     </div>
+    <div class="row" style="margin-top:8px;">
+      <button id="autoFitPrint" class="secondary">用紙幅に自動フィット</button>
+      <label class="inline"><input type="checkbox" id="printPreview"> 画面で印刷サイズを確認</label>
+      <button id="printPdf" class="primary">印刷 / PDF出力</button>
+    </div>
+    <div class="fit-note" id="printFit"></div>
     <div class="status" id="status"></div>
   </section>
 
@@ -219,6 +312,11 @@
     <h2>4) 出力（Excel風一覧）</h2>
     <div id="result" class="scroll">まだ生成していません。</div>
   </section>
+</div>
+
+<div id="colorPresetPopover" class="preset-popover" aria-hidden="true">
+  <div class="preset-title">色プリセット</div>
+  <div class="preset-grid" id="colorPresetGrid"></div>
 </div>
 
 <div id="scheduleModal" class="modal-backdrop" aria-hidden="true">
@@ -270,6 +368,7 @@
     patterns: {},
     state: {
       settings: {},
+      steps: [],
       orders: [],
       maintenanceTasks: []
     },
@@ -283,30 +382,86 @@
   const scheduleModal = document.getElementById('scheduleModal');
   let editingScheduleRow = null;
   const SESSION_CACHE_KEY = 'scheduler-session-cache-v1';
+  const DATA_VERSION = 3;
 
   const SAMPLE_STEPS = [
-    { name: '出荷', days: 1, color: '#f59e0b' },
-    { name: '検査', days: 1, color: '#8b5cf6' },
-    { name: '組立', days: 2, color: '#22c55e' },
-    { name: '部材準備', days: 2, color: '#38bdf8' }
+    { name: '出荷', days: 1, color: '#f59e0b', fill: 'solid', label: 'name' },
+    { name: '検査', days: 1, color: '#8b5cf6', fill: 'solid', label: 'name' },
+    { name: '組立', days: 2, color: '#22c55e', fill: 'solid', label: 'name' },
+    { name: '部材準備', days: 2, color: '#38bdf8', fill: 'solid', label: 'name' }
   ];
 
+  const COLOR_PRESETS = [
+    { name: '赤', color: '#ef4444' }, { name: '橙', color: '#f97316' }, { name: '黄', color: '#facc15' },
+    { name: '黄緑', color: '#84cc16' }, { name: '緑', color: '#22c55e' },
+    { name: '青緑', color: '#14b8a6' }, { name: '水色', color: '#38bdf8' }, { name: '青', color: '#3b82f6' },
+    { name: '紺', color: '#1d4ed8' }, { name: '紫', color: '#8b5cf6' },
+    { name: '桃', color: '#ec4899' }, { name: '茶', color: '#b45309' }, { name: '薄赤', color: '#fecaca' },
+    { name: '薄橙', color: '#fed7aa' }, { name: '薄黄', color: '#fef08a' },
+    { name: '薄緑', color: '#bbf7d0' }, { name: '薄青', color: '#bfdbfe' }, { name: '薄紫', color: '#ddd6fe' },
+    { name: '灰', color: '#94a3b8' }, { name: '薄灰', color: '#e2e8f0' }
+  ];
+
+  const PAPER_SIZES = {
+    'a4-landscape': { label: 'A4 横', css: 'A4 landscape', width: 297 },
+    'a4-portrait': { label: 'A4 縦', css: 'A4 portrait', width: 210 },
+    'a3-landscape': { label: 'A3 横', css: 'A3 landscape', width: 420 },
+    'a3-portrait': { label: 'A3 縦', css: 'A3 portrait', width: 297 }
+  };
+  const MM_PER_PX = 25.4 / 96;
+  const LABEL_MODES = ['name', 'qty', 'both', 'none'];
+
+  /* ===== 汎用ヘルパー ===== */
   function showStatus(text, isErr) {
     statusEl.style.color = isErr ? '#b91c1c' : '#0f766e';
     statusEl.textContent = text;
   }
 
-  function applyPrintSettings() {
-    const cellWidthValue = Number(document.getElementById('printCellWidth').value) || 36;
-    const cellWidth = Math.max(24, Math.min(72, cellWidthValue));
-    document.documentElement.style.setProperty('--print-cell-width', cellWidth + 'px');
+  function clampNum(value, min, max, fallback) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
 
-    const cellHeightValue = Number(document.getElementById('printCellHeight').value) || 28;
-    const cellHeight = Math.max(20, Math.min(64, cellHeightValue));
-    document.documentElement.style.setProperty('--print-cell-height', cellHeight + 'px');
+  function hexToRgb(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return { r: 96, g: 165, b: 250 };
+    const v = parseInt(m[1], 16);
+    return { r: (v >> 16) & 255, g: (v >> 8) & 255, b: v & 255 };
+  }
 
-    const colorMode = document.getElementById('printColorMode').value === 'mono' ? 'mono' : 'color';
-    document.documentElement.setAttribute('data-print-color', colorMode);
+  function luminanceOf(hex) {
+    const c = hexToRgb(hex);
+    return (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
+  }
+
+  function contrastText(hex) {
+    return luminanceOf(hex) > 0.62 ? '#0f172a' : '#ffffff';
+  }
+
+  function shadeColor(hex, ratio) {
+    const c = hexToRgb(hex);
+    const mix = ratio < 0
+      ? { r: c.r * (1 + ratio), g: c.g * (1 + ratio), b: c.b * (1 + ratio) }
+      : { r: c.r + (255 - c.r) * ratio, g: c.g + (255 - c.g) * ratio, b: c.b + (255 - c.b) * ratio };
+    const to = n => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
+    return '#' + to(mix.r) + to(mix.g) + to(mix.b);
+  }
+
+  function outlineTextColor(hex) {
+    return luminanceOf(hex) > 0.72 ? shadeColor(hex, -0.55) : shadeColor(hex, -0.25);
+  }
+
+  function safeColor(value, fallback) {
+    return /^#[0-9a-fA-F]{6}$/.test(String(value || '')) ? String(value) : (fallback || '#60a5fa');
+  }
+
+  function normalizeFill(value) {
+    return value === 'outline' ? 'outline' : 'solid';
+  }
+
+  function normalizeLabel(value) {
+    return LABEL_MODES.indexOf(value) >= 0 ? value : 'name';
   }
 
   function toISO(date) {
@@ -316,12 +471,184 @@
     return y + '-' + m + '-' + d;
   }
 
+  function dateLabel(date) {
+    return (date.getMonth() + 1) + '/' + date.getDate();
+  }
+
+  function weekdayLabel(date) {
+    return ['日', '月', '火', '水', '木', '金', '土'][date.getDay()];
+  }
+
+  function monthValue(date) {
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+  }
+
+  function parseMonthValue(value) {
+    const parts = String(value || '').split('-');
+    if (parts.length !== 2) return null;
+    const year = Number(parts[0]);
+    const month = Number(parts[1]);
+    if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) return null;
+    return new Date(year, month - 1, 1);
+  }
+
+  function monthLabel(date) {
+    return date.getFullYear() + '/' + String(date.getMonth() + 1).padStart(2, '0');
+  }
+
+  function addMonths(base, months) {
+    return new Date(base.getFullYear(), base.getMonth() + months, 1);
+  }
+
+  /* ===== 正規化（旧JSONとの互換） ===== */
+  function normalizeStep(raw) {
+    const s = raw && typeof raw === 'object' ? raw : {};
+    const days = Number(s.days);
+    return {
+      name: s.name != null ? String(s.name) : '',
+      days: Number.isFinite(days) && days > 0 ? Math.round(days) : 1,
+      color: safeColor(s.color),
+      fill: normalizeFill(s.fill),
+      label: normalizeLabel(s.label)
+    };
+  }
+
+  function normalizePatternMap(raw) {
+    const out = {};
+    const src = raw && typeof raw === 'object' ? raw : {};
+    Object.keys(src).forEach(key => {
+      if (Array.isArray(src[key])) out[key] = src[key].map(normalizeStep);
+    });
+    return out;
+  }
+
+  function normalizeMaintenanceTask(raw) {
+    const safe = raw && typeof raw === 'object' ? raw : {};
+    const interval = Number(safe.intervalMonths);
+    return {
+      itemName: safe.itemName != null ? String(safe.itemName) : '',
+      qty: safe.qty != null ? String(safe.qty) : '',
+      taskName: safe.taskName != null ? String(safe.taskName) : '',
+      startMonth: safe.startMonth != null ? String(safe.startMonth) : '',
+      intervalMonths: Number.isFinite(interval) && interval > 0 ? Math.round(interval) : 12,
+      color: safeColor(safe.color),
+      fill: normalizeFill(safe.fill),
+      label: normalizeLabel(safe.label)
+    };
+  }
+
+  function normalizeOrder(raw) {
+    const order = raw && typeof raw === 'object' ? raw : {};
+    return {
+      product: order.product != null ? String(order.product) : '',
+      qty: order.qty != null ? String(order.qty) : '',
+      dueDate: order.dueDate != null ? String(order.dueDate) : '',
+      patternName: order.patternName != null ? String(order.patternName) : '',
+      schedule: normalizeOrderSchedule(order.schedule || null)
+    };
+  }
+
+  /* ===== 印刷設定 ===== */
+  function getPrintConfig() {
+    const paperKey = document.getElementById('printPaper').value;
+    return {
+      paperKey: PAPER_SIZES[paperKey] ? paperKey : 'a4-landscape',
+      paper: PAPER_SIZES[paperKey] || PAPER_SIZES['a4-landscape'],
+      margin: clampNum(document.getElementById('printMargin').value, 3, 25, 10),
+      cellWidth: clampNum(document.getElementById('printCellWidth').value, 12, 96, 36),
+      cellHeight: clampNum(document.getElementById('printCellHeight').value, 14, 72, 28),
+      fontSize: clampNum(document.getElementById('printFontSize').value, 5, 18, 10),
+      leftCol: clampNum(document.getElementById('printLeftCol').value, 16, 80, 34),
+      qtyCol: 14,
+      dueCol: 24,
+      colorMode: document.getElementById('printColorMode').value === 'mono' ? 'mono' : 'color',
+      wrapDays: Number(document.getElementById('printWrapDays').value) || 0,
+      wrapMonths: Number(document.getElementById('printWrapMonths').value) || 0,
+      preview: document.getElementById('printPreview').checked
+    };
+  }
+
+  function applyPrintSettings() {
+    const cfg = getPrintConfig();
+    const root = document.documentElement.style;
+    root.setProperty('--print-cell-width', cfg.cellWidth + 'px');
+    root.setProperty('--print-cell-height', cfg.cellHeight + 'px');
+    root.setProperty('--print-font-size', cfg.fontSize + 'px');
+    root.setProperty('--print-left-col', cfg.leftCol + 'mm');
+    root.setProperty('--print-qty-col', cfg.qtyCol + 'mm');
+    root.setProperty('--print-due-col', cfg.dueCol + 'mm');
+    document.documentElement.setAttribute('data-print-color', cfg.colorMode);
+    document.getElementById('pageRule').textContent =
+      '@page { size: ' + cfg.paper.css + '; margin: ' + cfg.margin + 'mm; }';
+    document.body.classList.toggle('print-preview', cfg.preview);
+
+    document.getElementById('printCellWidthVal').textContent = cfg.cellWidth + 'px';
+    document.getElementById('printCellHeightVal').textContent = cfg.cellHeight + 'px';
+    document.getElementById('printFontSizeVal').textContent = cfg.fontSize + 'px';
+    document.getElementById('printLeftColVal').textContent = cfg.leftCol + 'mm';
+    updatePrintFit(cfg);
+  }
+
+  function columnsPerPrintRow(cfg) {
+    if (getDisplayMode() === 'monthly') {
+      const months = clampNum(document.getElementById('horizonMonths').value, 1, 400, 24);
+      return {
+        count: cfg.wrapMonths > 0 ? Math.min(cfg.wrapMonths, months) : months,
+        unit: 'ヶ月'
+      };
+    }
+    const days = clampNum(document.getElementById('horizonDays').value, 1, 400, 25);
+    return {
+      count: cfg.wrapDays > 0 ? Math.min(cfg.wrapDays, days) : days,
+      unit: '日'
+    };
+  }
+
+  function measurePrintWidth(cfg) {
+    const cols = columnsPerPrintRow(cfg);
+    const available = cfg.paper.width - cfg.margin * 2;
+    const used = cfg.leftCol + cfg.qtyCol + cfg.dueCol + cols.count * cfg.cellWidth * MM_PER_PX;
+    return { count: cols.count, unit: cols.unit, available, used };
+  }
+
+  function updatePrintFit(cfg) {
+    const config = cfg || getPrintConfig();
+    const m = measurePrintWidth(config);
+    const el = document.getElementById('printFit');
+    const fits = m.used <= m.available + 0.5;
+    el.className = 'fit-note ' + (fits ? 'fit-ok' : 'fit-ng');
+    el.textContent = (fits ? '✔ 用紙に収まります' : '⚠ 用紙からはみ出します（縮小されて印刷されます）') +
+      '： 1段 ' + m.count + m.unit + '分 = 約' + m.used.toFixed(0) + 'mm / 印刷可能幅 ' + m.available.toFixed(0) +
+      'mm（' + config.paper.label + '・余白' + config.margin + 'mm）';
+  }
+
+  function autoFitPrintWidth() {
+    const cfg = getPrintConfig();
+    const m = measurePrintWidth(cfg);
+    const perColMm = (m.available - cfg.leftCol - cfg.qtyCol - cfg.dueCol) / m.count;
+    const px = Math.floor(perColMm / MM_PER_PX);
+    if (!Number.isFinite(px) || px < 12) {
+      document.getElementById('printCellWidth').value = 12;
+      applyPrintSettings();
+      saveAppState();
+      showStatus('列が多すぎて収まりません。「出力折返し」で段分けするか、品名列を細くしてください。', true);
+      return;
+    }
+    const fitted = Math.min(96, px);
+    document.getElementById('printCellWidth').value = fitted;
+    applyPrintSettings();
+    saveAppState();
+    showStatus('セル横幅を ' + fitted + 'px に自動調整しました（1段 ' + m.count + m.unit + '分）。');
+  }
+
+  /* ===== 営業日計算 ===== */
   function parseHolidaySet() {
     const raw = document.getElementById('holidayList').value;
     const set = new Set();
     raw.split(/\n+/).map(v => v.trim()).filter(Boolean).forEach(v => set.add(v));
     return set;
   }
+
   function addHolidayFromPicker() {
     const input = document.getElementById('holidayPicker');
     if (!input) return;
@@ -331,11 +658,12 @@
     const lines = area.value.split(/\n+/).map(v => v.trim()).filter(Boolean);
     if (!lines.includes(value)) {
       lines.push(value);
+      lines.sort();
       area.value = lines.join('\n');
       saveAppState();
-      showStatus('休日を追加しました');
+      showStatus('休日「' + value + '」を追加しました。');
     } else {
-      showStatus('既に追加済みです', true);
+      showStatus('既に追加済みです。', true);
     }
     input.value = '';
   }
@@ -359,17 +687,11 @@
     return out;
   }
 
-  function dateLabel(date) {
-    return (date.getMonth() + 1) + '/' + date.getDate();
-  }
-
-  function weekdayLabel(date) {
-    return ['日', '月', '火', '水', '木', '金', '土'][date.getDay()];
-  }
-
+  /* ===== 行操作（並び替え・番号振り直し） ===== */
   function refreshIndices(tbody, selector) {
     [].slice.call(tbody.querySelectorAll('tr')).forEach((tr, i) => {
-      tr.querySelector(selector).textContent = String(i + 1);
+      const cell = tr.querySelector(selector);
+      if (cell) cell.textContent = String(i + 1);
     });
   }
 
@@ -382,84 +704,176 @@
     if (typeof afterMove === 'function') afterMove();
   }
 
+  function reorderCellHtml() {
+    return '<td class="reorder-col"><div class="reorder-group">' +
+      '<button type="button" class="secondary move-up" title="上へ">&uarr;</button>' +
+      '<button type="button" class="secondary move-down" title="下へ">&darr;</button>' +
+      '</div></td>';
+  }
+
+  function fillSelectHtml(cls) {
+    return '<select class="' + cls + '"><option value="solid">塗りつぶし</option><option value="outline">外枠のみ</option></select>';
+  }
+
+  function labelSelectHtml(cls, nameLabel) {
+    return '<select class="' + cls + '">' +
+      '<option value="name">' + nameLabel + '</option>' +
+      '<option value="qty">数量</option>' +
+      '<option value="both">' + nameLabel + '+数量</option>' +
+      '<option value="none">表示なし</option>' +
+      '</select>';
+  }
+
+  function colorCellHtml(cls) {
+    return '<div class="color-cell"><span class="color-preview"></span>' +
+      '<input type="color" class="' + cls + '" value="#60a5fa">' +
+      '<button type="button" class="secondary preset-btn" title="色プリセットから選ぶ">🎨</button></div>';
+  }
 
   function paintColorControl(inputEl, previewEl) {
     const color = inputEl.value;
     inputEl.style.background = color;
     inputEl.style.borderColor = color;
-    previewEl.style.background = color;
+    if (previewEl) previewEl.style.background = color;
   }
 
+  /* ===== 色プリセット ===== */
+  const colorPopover = document.getElementById('colorPresetPopover');
+  let presetTarget = null;
+
+  function buildColorPresetGrid() {
+    const grid = document.getElementById('colorPresetGrid');
+    grid.innerHTML = '';
+    COLOR_PRESETS.forEach(preset => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preset-swatch';
+      btn.style.background = preset.color;
+      btn.title = preset.name + ' ' + preset.color;
+      btn.dataset.color = preset.color;
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!presetTarget) return;
+        presetTarget.input.value = preset.color;
+        paintColorControl(presetTarget.input, presetTarget.preview);
+        if (typeof presetTarget.onPick === 'function') presetTarget.onPick();
+        closeColorPresets();
+        showStatus('色「' + preset.name + '」を設定しました。');
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function openColorPresets(btn, input, preview, onPick) {
+    presetTarget = { input, preview, onPick };
+    const current = String(input.value || '').toLowerCase();
+    [].slice.call(colorPopover.querySelectorAll('.preset-swatch')).forEach(sw => {
+      sw.classList.toggle('is-current', String(sw.dataset.color).toLowerCase() === current);
+    });
+    colorPopover.classList.add('open');
+    colorPopover.setAttribute('aria-hidden', 'false');
+    const rect = btn.getBoundingClientRect();
+    const width = colorPopover.offsetWidth || 216;
+    const height = colorPopover.offsetHeight || 200;
+    let left = Math.min(rect.left, window.innerWidth - width - 8);
+    left = Math.max(8, left);
+    let top = rect.bottom + 6;
+    if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 6);
+    colorPopover.style.left = left + 'px';
+    colorPopover.style.top = top + 'px';
+  }
+
+  function closeColorPresets() {
+    colorPopover.classList.remove('open');
+    colorPopover.setAttribute('aria-hidden', 'true');
+    presetTarget = null;
+  }
+
+  /* ===== 工程（作業手順） ===== */
   function addStepRow(step) {
+    const data = normalizeStep(step);
     const tr = document.createElement('tr');
     tr.innerHTML = '<td class="step-index"></td>' +
-      '<td class=\'reorder-col\'><div class=\'reorder-group\'><button type=\'button\' class=\'secondary move-up\' title=\'Up\'>&uarr;</button><button type=\'button\' class=\'secondary move-down\' title=\'Down\'>&darr;</button></div></td>' +
+      reorderCellHtml() +
       '<td><input class="step-name" placeholder="工程名"></td>' +
       '<td><input type="number" class="step-days" min="1" step="1" value="1"></td>' +
-      '<td><div class="color-cell"><span class="color-preview"></span><input type="color" class="step-color" value="#60a5fa"></div></td>' +
+      '<td>' + colorCellHtml('step-color') + '</td>' +
+      '<td>' + fillSelectHtml('step-fill') + '</td>' +
+      '<td>' + labelSelectHtml('step-label', '工程名') + '</td>' +
       '<td><button type="button" class="danger del-step">×</button></td>';
-    tr.querySelector('.step-name').value = step && step.name ? step.name : '';
-    tr.querySelector('.step-days').value = step && step.days ? step.days : 1;
+
+    tr.querySelector('.step-name').value = data.name;
+    tr.querySelector('.step-days').value = data.days;
     const colorInput = tr.querySelector('.step-color');
     const colorPreview = tr.querySelector('.color-preview');
-    colorInput.value = step && step.color ? step.color : '#60a5fa';
+    colorInput.value = data.color;
+    tr.querySelector('.step-fill').value = data.fill;
+    tr.querySelector('.step-label').value = data.label;
+
+    const onStepChange = () => { renderLegend(); saveAppState(); };
     tr.querySelector('.del-step').addEventListener('click', () => {
       tr.remove();
       refreshIndices(stepsTbody, '.step-index');
-      renderLegend();
-      saveAppState();
+      onStepChange();
     });
-    tr.querySelector('.move-up').addEventListener('click', () => {
-      moveRow(tr, -1, stepsTbody, '.step-index', () => { renderLegend(); saveAppState(); });
-    });
-    tr.querySelector('.move-down').addEventListener('click', () => {
-      moveRow(tr, 1, stepsTbody, '.step-index', () => { renderLegend(); saveAppState(); });
-    });
+    tr.querySelector('.move-up').addEventListener('click', () => moveRow(tr, -1, stepsTbody, '.step-index', onStepChange));
+    tr.querySelector('.move-down').addEventListener('click', () => moveRow(tr, 1, stepsTbody, '.step-index', onStepChange));
+
     paintColorControl(colorInput, colorPreview);
-    colorInput.addEventListener('input', () => {
+    const onColorChange = () => {
       paintColorControl(colorInput, colorPreview);
-      renderLegend();
-      saveAppState();
+      onStepChange();
+    };
+    colorInput.addEventListener('input', onColorChange);
+    colorInput.addEventListener('change', onColorChange);
+    tr.querySelector('.preset-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      openColorPresets(e.currentTarget, colorInput, colorPreview, onStepChange);
     });
-    colorInput.addEventListener('change', () => {
-      paintColorControl(colorInput, colorPreview);
-      renderLegend();
-      saveAppState();
-    });
-    tr.querySelector('.step-name').addEventListener('input', renderLegend);
+    tr.querySelector('.step-fill').addEventListener('change', onStepChange);
+    tr.querySelector('.step-label').addEventListener('change', saveAppState);
+    tr.querySelector('.step-name').addEventListener('input', onStepChange);
+    tr.querySelector('.step-days').addEventListener('input', onStepChange);
+
     stepsTbody.appendChild(tr);
     refreshIndices(stepsTbody, '.step-index');
   }
 
   function collectSteps() {
-    const rows = [].slice.call(stepsTbody.querySelectorAll('tr')).map(tr => ({
+    const rows = [].slice.call(stepsTbody.querySelectorAll('tr')).map(tr => normalizeStep({
       name: tr.querySelector('.step-name').value.trim(),
       days: Number(tr.querySelector('.step-days').value),
-      color: tr.querySelector('.step-color').value
+      color: tr.querySelector('.step-color').value,
+      fill: tr.querySelector('.step-fill').value,
+      label: tr.querySelector('.step-label').value
     }));
     if (!rows.length) throw new Error('工程を1つ以上入力してください。');
-    rows.forEach((s, i) => {
-      if (!s.name) throw new Error((i + 1) + '行目の工程名が空です。');
-      if (!Number.isFinite(s.days) || s.days <= 0) throw new Error((i + 1) + '行目の日数が不正です。');
-    });
     return rows;
+  }
+
+  function collectStepsSafe() {
+    try { return collectSteps(); } catch (e) { return []; }
   }
 
   function renderLegend() {
     const legend = document.getElementById('legend');
     const steps = collectStepsSafe();
     legend.innerHTML = '';
-    steps.forEach(s => {
+    steps.forEach((s, i) => {
       const span = document.createElement('span');
       span.className = 'chip';
-      span.style.background = s.color;
-      span.textContent = s.name + ' (' + s.days + '日)';
+      if (s.fill === 'outline') {
+        span.style.background = '#fff';
+        span.style.border = '2px solid ' + s.color;
+        span.style.color = outlineTextColor(s.color);
+      } else {
+        span.style.background = s.color;
+        span.style.borderColor = s.color;
+        span.style.color = contrastText(s.color);
+      }
+      span.textContent = (s.name || '工程' + (i + 1)) + ' (' + s.days + '日)';
       legend.appendChild(span);
     });
-  }
-
-  function collectStepsSafe() {
-    try { return collectSteps(); } catch (e) { return []; }
   }
 
   function loadPatterns() {
@@ -467,7 +881,7 @@
   }
 
   function savePatterns(map) {
-    appData.patterns = map && typeof map === 'object' ? map : {};
+    appData.patterns = normalizePatternMap(map);
     persistSessionCache();
   }
 
@@ -485,6 +899,7 @@
     refreshOrderPatternOptions();
   }
 
+  /* ===== 繰り返し設定（注文） ===== */
   function normalizeOrderSchedule(raw) {
     const safe = raw && typeof raw === 'object' ? raw : {};
     const mode = safe.mode === 'recurring' ? 'recurring' : 'fixed';
@@ -520,7 +935,7 @@
     const mode = document.getElementById('scheduleMode').value;
     const type = document.getElementById('recurringType').value;
     document.getElementById('recurringTypeWrap').style.display = mode === 'recurring' ? 'block' : 'none';
-    document.getElementById('weekdayWrap').style.display = mode === 'recurring' ? 'block' : 'none';
+    document.getElementById('weekdayWrap').style.display = (mode === 'recurring' && type !== 'monthly_day') ? 'block' : 'none';
     document.getElementById('nthWrap').style.display = (mode === 'recurring' && type === 'nth_weekday') ? 'block' : 'none';
     document.getElementById('monthDayWrap').style.display = (mode === 'recurring' && type === 'monthly_day') ? 'block' : 'none';
   }
@@ -557,36 +972,39 @@
     return { mode: 'recurring', rule: { type: 'monthly_day', day: Number(document.getElementById('recurringMonthDay').value) } };
   }
 
+  /* ===== 注文行 ===== */
   function addOrderRow(order) {
+    const data = normalizeOrder(order);
     const tr = document.createElement('tr');
     tr.innerHTML = '<td class="order-index"></td>' +
-      '<td class=\'reorder-col\'><div class=\'reorder-group\'><button type=\'button\' class=\'secondary move-up\' title=\'Up\'>&uarr;</button><button type=\'button\' class=\'secondary move-down\' title=\'Down\'>&darr;</button></div></td>' +
-      '<td><input class="order-product" placeholder="品名"></td>' +
+      reorderCellHtml() +
+      '<td><input class="order-product" placeholder="品名（空欄可）"></td>' +
+      '<td><input class="order-qty" placeholder="数量" inputmode="decimal"></td>' +
       '<td><input type="date" class="order-due"></td>' +
       '<td><button type="button" class="secondary order-schedule-btn">固定日</button></td>' +
       '<td><select class="order-pattern"></select></td>' +
       '<td><button type="button" class="danger del-order">×</button></td>';
-    tr.querySelector('.order-product').value = order && order.product ? order.product : '';
-    tr.querySelector('.order-due').value = order && order.dueDate ? order.dueDate : '';
+
+    tr.querySelector('.order-product').value = data.product;
+    tr.querySelector('.order-qty').value = data.qty;
+    tr.querySelector('.order-due').value = data.dueDate;
     tr.querySelector('.del-order').addEventListener('click', () => {
       tr.remove();
       refreshIndices(ordersTbody, '.order-index');
       saveAppState();
     });
-    tr.querySelector('.move-up').addEventListener('click', () => {
-      moveRow(tr, -1, ordersTbody, '.order-index', saveAppState);
-    });
-    tr.querySelector('.move-down').addEventListener('click', () => {
-      moveRow(tr, 1, ordersTbody, '.order-index', saveAppState);
-    });
+    tr.querySelector('.move-up').addEventListener('click', () => moveRow(tr, -1, ordersTbody, '.order-index', saveAppState));
+    tr.querySelector('.move-down').addEventListener('click', () => moveRow(tr, 1, ordersTbody, '.order-index', saveAppState));
     tr.querySelector('.order-product').addEventListener('input', saveAppState);
+    tr.querySelector('.order-qty').addEventListener('input', saveAppState);
     tr.querySelector('.order-due').addEventListener('change', saveAppState);
     tr.querySelector('.order-pattern').addEventListener('change', saveAppState);
     tr.querySelector('.order-schedule-btn').addEventListener('click', () => openScheduleModal(tr));
+
     ordersTbody.appendChild(tr);
-    setRowSchedule(tr, order && order.schedule ? order.schedule : { mode: 'fixed', rule: null });
+    setRowSchedule(tr, data.schedule);
     refreshOrderPatternOptions();
-    if (order && order.patternName) tr.querySelector('.order-pattern').value = order.patternName;
+    if (data.patternName) tr.querySelector('.order-pattern').value = data.patternName;
     refreshIndices(ordersTbody, '.order-index');
   }
 
@@ -607,32 +1025,272 @@
     });
   }
 
-  function collectOrders() {
-    const rows = [].slice.call(ordersTbody.querySelectorAll('tr')).map(tr => ({
-      product: tr.querySelector('.order-product').value.trim(),
-      dueDate: tr.querySelector('.order-due').value,
-      patternName: tr.querySelector('.order-pattern').value,
-      schedule: getRowSchedule(tr)
-    }));
-    if (!rows.length) throw new Error('注文を1件以上入力してください。');
-    rows.forEach((r, i) => {
-      if (!r.product) throw new Error((i + 1) + '行目の品名が空です。');
-      if (r.schedule.mode !== 'recurring' && !r.dueDate) throw new Error((i + 1) + '行目の出荷日が未入力です。');
-      if (r.schedule.mode === 'recurring' && !r.schedule.rule) throw new Error((i + 1) + '行目の繰り返し設定が未入力です。');
-      if (!r.patternName) throw new Error((i + 1) + '行目の作業パターンが未選択です。');
-    });
-    return rows;
-  }
-
   function collectOrdersForState() {
     return [].slice.call(ordersTbody.querySelectorAll('tr')).map(tr => ({
       product: tr.querySelector('.order-product').value.trim(),
+      qty: tr.querySelector('.order-qty').value.trim(),
       dueDate: tr.querySelector('.order-due').value,
       patternName: tr.querySelector('.order-pattern').value,
       schedule: getRowSchedule(tr)
     }));
   }
 
+  function collectOrders() {
+    // 品名 / 数量 / 出荷日 はすべて空欄でも可（空行は空白行としてそのまま出力する）
+    const rows = collectOrdersForState();
+    if (!rows.length) throw new Error('注文行を1行以上追加してください。');
+    return rows;
+  }
+
+  /* ===== メンテナンスタスク（月次・繰り返し） ===== */
+  function addMaintenanceTaskRow(task) {
+    const data = normalizeMaintenanceTask(task);
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td class="maintenance-index"></td>' +
+      reorderCellHtml() +
+      '<td><input class="maintenance-item" placeholder="物品名（空欄可）"></td>' +
+      '<td><input class="maintenance-qty" placeholder="数量" inputmode="decimal"></td>' +
+      '<td><input class="maintenance-task" placeholder="タスク名"></td>' +
+      '<td><input type="month" class="maintenance-start"></td>' +
+      '<td><input type="number" class="maintenance-interval" min="1" step="1" value="12"></td>' +
+      '<td>' + colorCellHtml('maintenance-color') + '</td>' +
+      '<td>' + fillSelectHtml('maintenance-fill') + '</td>' +
+      '<td>' + labelSelectHtml('maintenance-label', 'タスク名') + '</td>' +
+      '<td><button type="button" class="danger del-maintenance">×</button></td>';
+
+    tr.querySelector('.maintenance-item').value = data.itemName;
+    tr.querySelector('.maintenance-qty').value = data.qty;
+    tr.querySelector('.maintenance-task').value = data.taskName;
+    tr.querySelector('.maintenance-start').value = data.startMonth;
+    tr.querySelector('.maintenance-interval').value = data.intervalMonths;
+    const colorInput = tr.querySelector('.maintenance-color');
+    const colorPreview = tr.querySelector('.color-preview');
+    colorInput.value = data.color;
+    tr.querySelector('.maintenance-fill').value = data.fill;
+    tr.querySelector('.maintenance-label').value = data.label;
+
+    tr.querySelector('.del-maintenance').addEventListener('click', () => {
+      tr.remove();
+      refreshIndices(maintenanceTbody, '.maintenance-index');
+      saveAppState();
+    });
+    tr.querySelector('.move-up').addEventListener('click', () => moveRow(tr, -1, maintenanceTbody, '.maintenance-index', saveAppState));
+    tr.querySelector('.move-down').addEventListener('click', () => moveRow(tr, 1, maintenanceTbody, '.maintenance-index', saveAppState));
+
+    paintColorControl(colorInput, colorPreview);
+    const onColorChange = () => {
+      paintColorControl(colorInput, colorPreview);
+      saveAppState();
+    };
+    colorInput.addEventListener('input', onColorChange);
+    colorInput.addEventListener('change', onColorChange);
+    tr.querySelector('.preset-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      openColorPresets(e.currentTarget, colorInput, colorPreview, saveAppState);
+    });
+    ['.maintenance-item', '.maintenance-qty', '.maintenance-task', '.maintenance-start', '.maintenance-interval', '.maintenance-fill', '.maintenance-label'].forEach(sel => {
+      const el = tr.querySelector(sel);
+      el.addEventListener('input', saveAppState);
+      el.addEventListener('change', saveAppState);
+    });
+
+    maintenanceTbody.appendChild(tr);
+    refreshIndices(maintenanceTbody, '.maintenance-index');
+  }
+
+  function collectMaintenanceTasksForState() {
+    return [].slice.call(maintenanceTbody.querySelectorAll('tr')).map(tr => ({
+      itemName: tr.querySelector('.maintenance-item').value.trim(),
+      qty: tr.querySelector('.maintenance-qty').value.trim(),
+      taskName: tr.querySelector('.maintenance-task').value.trim(),
+      startMonth: tr.querySelector('.maintenance-start').value,
+      intervalMonths: Number(tr.querySelector('.maintenance-interval').value),
+      color: tr.querySelector('.maintenance-color').value,
+      fill: tr.querySelector('.maintenance-fill').value,
+      label: tr.querySelector('.maintenance-label').value
+    }));
+  }
+
+  function collectMaintenanceTasks() {
+    // 物品名 / 数量 / 開始月 が空欄でも可（空行は空白行としてそのまま出力する）
+    const rows = collectMaintenanceTasksForState().map(normalizeMaintenanceTask);
+    if (!rows.length) throw new Error('メンテナンスタスクを1行以上追加してください。');
+    return rows;
+  }
+
+  function getDisplayMode() {
+    return document.getElementById('displayMode').value === 'monthly' ? 'monthly' : 'daily';
+  }
+
+  function updateDisplayModeUI() {
+    const isMonthly = getDisplayMode() === 'monthly';
+    document.getElementById('patternSection').classList.toggle('hidden', isMonthly);
+    document.getElementById('ordersSection').classList.toggle('hidden', isMonthly);
+    document.getElementById('maintenanceSection').classList.toggle('hidden', !isMonthly);
+    [].slice.call(document.querySelectorAll('.daily-only')).forEach(el => el.classList.toggle('hidden', isMonthly));
+    [].slice.call(document.querySelectorAll('.monthly-only')).forEach(el => el.classList.toggle('hidden', !isMonthly));
+    if (isMonthly && !maintenanceTbody.querySelector('tr')) {
+      addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
+    }
+    updatePrintFit();
+  }
+
+  function buildTimelineMonths(startMonth, count) {
+    const firstMonth = parseMonthValue(startMonth);
+    if (!firstMonth) throw new Error('開始月を入力してください。');
+    const months = [];
+    for (let i = 0; i < count; i++) months.push(addMonths(firstMonth, i));
+    return months;
+  }
+
+  function chunkList(list, size) {
+    if (!size || size <= 0) return [list];
+    const chunks = [];
+    for (let i = 0; i < list.length; i += size) chunks.push(list.slice(i, i + size));
+    return chunks;
+  }
+
+  function taskOccursInMonth(task, monthDate) {
+    const start = parseMonthValue(task.startMonth);
+    if (!start) return false;
+    const diff = (monthDate.getFullYear() - start.getFullYear()) * 12 + (monthDate.getMonth() - start.getMonth());
+    if (diff < 0) return false;
+    const interval = Number(task.intervalMonths);
+    if (!Number.isFinite(interval) || interval <= 0) return diff === 0;
+    return diff % interval === 0;
+  }
+
+  /* ===== セル描画（塗り方・枠内表示） ===== */
+  function decorateCell(td, spec, qty, extraTip) {
+    const color = safeColor(spec.color);
+    if (normalizeFill(spec.fill) === 'outline') {
+      td.classList.add('cell-outline');
+      td.style.borderColor = color;
+      td.style.color = outlineTextColor(color);
+    } else {
+      td.style.background = color;
+      td.style.color = contrastText(color);
+    }
+
+    const qtyText = qty != null ? String(qty).trim() : '';
+    const nameText = spec.name || '';
+    const mode = normalizeLabel(spec.label);
+    if (mode === 'none') {
+      td.textContent = '';
+    } else if (mode === 'qty') {
+      td.textContent = qtyText;
+    } else if (mode === 'both') {
+      td.textContent = nameText;
+      if (qtyText) {
+        const span = document.createElement('span');
+        span.className = 'cell-qty';
+        span.textContent = qtyText;
+        td.appendChild(span);
+      }
+    } else {
+      td.textContent = nameText;
+    }
+
+    const tip = [nameText || '(無題)'];
+    if (extraTip) tip.push(extraTip);
+    if (qtyText) tip.push('数量 ' + qtyText);
+    td.title = tip.join(' / ');
+  }
+
+  /* ===== 月次出力 ===== */
+  function buildMonthlyMatrixTable(monthSlice, tasks) {
+    const items = [];
+    const itemMap = new Map();
+    tasks.forEach((task, index) => {
+      const key = task.itemName ? 'name:' + task.itemName : 'index:' + index;
+      if (!itemMap.has(key)) {
+        const item = { itemName: task.itemName, tasks: [] };
+        itemMap.set(key, item);
+        items.push(item);
+      }
+      itemMap.get(key).tasks.push(task);
+    });
+
+    const table = document.createElement('table');
+    table.className = 'matrix';
+
+    const thead = document.createElement('thead');
+    const head = document.createElement('tr');
+    head.innerHTML = '<th class="left-col">物品名</th><th class="qty-col">数量</th><th class="due-col">タスク一覧</th>';
+    monthSlice.forEach(monthDate => {
+      const th = document.createElement('th');
+      th.textContent = monthLabel(monthDate);
+      head.appendChild(th);
+    });
+    thead.appendChild(head);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    items.forEach(item => {
+      const tr = document.createElement('tr');
+
+      const nameCell = document.createElement('td');
+      nameCell.className = 'left-col';
+      nameCell.textContent = item.itemName || '';
+      tr.appendChild(nameCell);
+
+      const qtyCell = document.createElement('td');
+      qtyCell.className = 'qty-col';
+      const qtyList = [];
+      item.tasks.forEach(task => {
+        if (task.qty && qtyList.indexOf(task.qty) < 0) qtyList.push(task.qty);
+      });
+      qtyCell.textContent = qtyList.join(' / ');
+      tr.appendChild(qtyCell);
+
+      const infoCell = document.createElement('td');
+      infoCell.className = 'due-col';
+      const taskNames = item.tasks.map(task => task.taskName).filter(Boolean);
+      infoCell.textContent = taskNames.join(' / ');
+      infoCell.title = item.tasks
+        .filter(task => task.taskName || task.startMonth)
+        .map(task => (task.taskName || '(無題)') + ' (' + (task.startMonth || '開始月なし') + ' / ' + task.intervalMonths + 'ヶ月ごと)')
+        .join('\n');
+      tr.appendChild(infoCell);
+
+      monthSlice.forEach(monthDate => {
+        const td = document.createElement('td');
+        const matched = item.tasks.filter(task => taskOccursInMonth(task, monthDate));
+        const task = matched[0];
+        if (task) {
+          decorateCell(td, { name: task.taskName, color: task.color, fill: task.fill, label: task.label }, task.qty,
+            (task.startMonth || '') + ' / ' + task.intervalMonths + 'ヶ月ごと');
+          if (matched.length > 1) {
+            td.title = matched.map(hit => (hit.taskName || '(無題)') + ' (' + hit.intervalMonths + 'ヶ月ごと)').join('\n');
+          }
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    return table;
+  }
+
+  function generateMonthly() {
+    const startMonth = document.getElementById('monthlyStartMonth').value;
+    const horizonMonths = Number(document.getElementById('horizonMonths').value);
+    if (!Number.isFinite(horizonMonths) || horizonMonths < 1) throw new Error('表示月数は1以上にしてください。');
+    const months = buildTimelineMonths(startMonth, horizonMonths);
+    const tasks = collectMaintenanceTasks();
+    const wrapMonths = Number(document.getElementById('printWrapMonths').value) || 0;
+    const monthChunks = chunkList(months, wrapMonths);
+
+    const stack = document.createElement('div');
+    stack.className = 'matrix-stack';
+    monthChunks.forEach(slice => stack.appendChild(buildMonthlyMatrixTable(slice, tasks)));
+    resultEl.innerHTML = '';
+    resultEl.appendChild(stack);
+    showStatus('月次スケジュールを表示: ' + tasks.length + '件 / ' + horizonMonths + 'か月');
+  }
+
+  /* ===== 日次出力 ===== */
   function nthWeekdayOfMonth(year, month, nth, weekday) {
     const first = new Date(year, month, 1);
     const shift = (weekday - first.getDay() + 7) % 7;
@@ -708,8 +1366,9 @@
           dueDate: adjusted[0] || ''
         }));
       } else {
-        const baseDate = new Date(order.dueDate);
-        const adjusted = toISO(adjustDueDateToWorkingDay(baseDate, skipWeekend, holidaySet));
+        const baseDate = order.dueDate ? new Date(order.dueDate) : null;
+        const valid = baseDate && !Number.isNaN(baseDate.getTime());
+        const adjusted = valid ? toISO(adjustDueDateToWorkingDay(baseDate, skipWeekend, holidaySet)) : '';
         resolved.push(Object.assign({}, order, {
           resolvedDueDates: adjusted ? [adjusted] : [],
           dueDate: adjusted
@@ -722,401 +1381,46 @@
   function formatDueCellText(order) {
     const dueDates = Array.isArray(order.resolvedDueDates) ? order.resolvedDueDates : [];
     if (order.schedule && order.schedule.mode === 'recurring') {
+      if (!order.schedule.rule) return '';
       if (!dueDates.length) return '繰返(対象なし)';
       return dueDates[0] + '〜 (' + dueDates.length + '回)';
     }
     return order.dueDate || '';
   }
 
-
-  function monthValue(date) {
-    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
-  }
-
-  function parseMonthValue(value) {
-    const parts = String(value || '').split('-');
-    if (parts.length !== 2) return null;
-    const year = Number(parts[0]);
-    const month = Number(parts[1]);
-    if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) return null;
-    return new Date(year, month - 1, 1);
-  }
-
-  function monthLabel(date) {
-    return date.getFullYear() + '/' + String(date.getMonth() + 1).padStart(2, '0');
-  }
-
-  function addMonths(base, months) {
-    return new Date(base.getFullYear(), base.getMonth() + months, 1);
-  }
-
-  function getDisplayMode() {
-    return document.getElementById('displayMode').value === 'monthly' ? 'monthly' : 'daily';
-  }
-
-  function updateDisplayModeUI() {
-    const isMonthly = getDisplayMode() === 'monthly';
-    document.getElementById('patternSection').classList.toggle('hidden', isMonthly);
-    document.getElementById('ordersSection').classList.toggle('hidden', isMonthly);
-    document.getElementById('maintenanceSection').classList.toggle('hidden', !isMonthly);
-    if (isMonthly && !maintenanceTbody.querySelector('tr')) {
-      addMaintenanceTaskRow({ itemName: '', taskName: '', startMonth: document.getElementById('monthlyStartMonth').value, intervalMonths: 12, color: '#60a5fa' });
-    }
-  }
-
-  function normalizeMaintenanceTask(raw) {
-    const safe = raw && typeof raw === 'object' ? raw : {};
-    return {
-      itemName: safe.itemName ? String(safe.itemName) : '',
-      taskName: safe.taskName ? String(safe.taskName) : '',
-      startMonth: safe.startMonth ? String(safe.startMonth) : '',
-      intervalMonths: Number(safe.intervalMonths) || 12,
-      color: safe.color ? String(safe.color) : '#60a5fa'
-    };
-  }
-
-  function addMaintenanceTaskRow(task) {
-    const normalized = normalizeMaintenanceTask(task);
-    const tr = document.createElement('tr');
-    tr.innerHTML = '<td class="maintenance-index"></td>' +
-      '<td class="reorder-col"><div class="reorder-group"><button type="button" class="secondary move-up" title="上へ">&uarr;</button><button type="button" class="secondary move-down" title="下へ">&darr;</button></div></td>' +
-      '<td><input class="maintenance-item" placeholder="物品名"></td>' +
-      '<td><input class="maintenance-task" placeholder="タスク名"></td>' +
-      '<td><input type="month" class="maintenance-start"></td>' +
-      '<td><input type="number" class="maintenance-interval" min="1" step="1" value="12"></td>' +
-      '<td><input type="color" class="maintenance-color" value="#60a5fa"></td>' +
-      '<td><button type="button" class="danger del-maintenance">削除</button></td>';
-    tr.querySelector('.maintenance-item').value = normalized.itemName;
-    tr.querySelector('.maintenance-task').value = normalized.taskName;
-    tr.querySelector('.maintenance-start').value = normalized.startMonth;
-    tr.querySelector('.maintenance-interval').value = normalized.intervalMonths;
-    tr.querySelector('.maintenance-color').value = normalized.color;
-    tr.querySelector('.del-maintenance').addEventListener('click', () => {
-      tr.remove();
-      refreshIndices(maintenanceTbody, '.maintenance-index');
-      saveAppState();
-    });
-    tr.querySelector('.move-up').addEventListener('click', () => moveRow(tr, -1, maintenanceTbody, '.maintenance-index', saveAppState));
-    tr.querySelector('.move-down').addEventListener('click', () => moveRow(tr, 1, maintenanceTbody, '.maintenance-index', saveAppState));
-    ['input', 'change'].forEach(eventName => {
-      tr.querySelector('.maintenance-item').addEventListener(eventName, saveAppState);
-      tr.querySelector('.maintenance-task').addEventListener(eventName, saveAppState);
-      tr.querySelector('.maintenance-start').addEventListener(eventName, saveAppState);
-      tr.querySelector('.maintenance-interval').addEventListener(eventName, saveAppState);
-      tr.querySelector('.maintenance-color').addEventListener(eventName, saveAppState);
-    });
-    maintenanceTbody.appendChild(tr);
-    refreshIndices(maintenanceTbody, '.maintenance-index');
-  }
-
-  function collectMaintenanceTasks(validate) {
-    const rows = [].slice.call(maintenanceTbody.querySelectorAll('tr')).map(tr => ({
-      itemName: tr.querySelector('.maintenance-item').value.trim(),
-      taskName: tr.querySelector('.maintenance-task').value.trim(),
-      startMonth: tr.querySelector('.maintenance-start').value,
-      intervalMonths: Number(tr.querySelector('.maintenance-interval').value),
-      color: tr.querySelector('.maintenance-color').value
-    }));
-    if (!validate) return rows;
-    const tasks = rows.filter(task => task.itemName || task.taskName || task.startMonth || task.intervalMonths);
-    if (!tasks.length) throw new Error('月次タスクを1件以上入力してください。');
-    tasks.forEach((task, index) => {
-      if (!task.itemName) throw new Error((index + 1) + '行目の物品名を入力してください。');
-      if (!task.taskName) throw new Error((index + 1) + '行目のタスク名を入力してください。');
-      if (!task.startMonth) throw new Error((index + 1) + '行目の開始月を入力してください。');
-      if (!Number.isFinite(task.intervalMonths) || task.intervalMonths <= 0) throw new Error((index + 1) + '行目の周期(月)は1以上にしてください。');
-    });
-    return tasks;
-  }
-
-  function collectMaintenanceTasksForState() {
-    return collectMaintenanceTasks(false);
-  }
-
-  function buildTimelineMonths(startMonth, count) {
-    const firstMonth = parseMonthValue(startMonth);
-    if (!firstMonth) throw new Error('表示開始月を入力してください。');
-    const months = [];
-    for (let i = 0; i < count; i++) months.push(addMonths(firstMonth, i));
-    return months;
-  }
-
-  function chunkMonthTimeline(months) {
-    const chunks = [];
-    for (let i = 0; i < months.length; i += 12) chunks.push(months.slice(i, i + 12));
-    return chunks;
-  }
-
-  function taskOccursInMonth(task, monthDate) {
-    const start = parseMonthValue(task.startMonth);
-    if (!start) return false;
-    const diff = (monthDate.getFullYear() - start.getFullYear()) * 12 + (monthDate.getMonth() - start.getMonth());
-    return diff >= 0 && diff % task.intervalMonths === 0;
-  }
-
-  function buildMonthlyMatrixTable(monthSlice, tasks) {
-    const items = [];
-    const itemMap = new Map();
-    tasks.forEach(task => {
-      const key = task.itemName;
-      if (!itemMap.has(key)) {
-        const item = { itemName: task.itemName, tasks: [] };
-        itemMap.set(key, item);
-        items.push(item);
-      }
-      itemMap.get(key).tasks.push(task);
-    });
-
-    const table = document.createElement('table');
-    table.className = 'matrix';
-    const thead = document.createElement('thead');
-    const row = document.createElement('tr');
-    row.innerHTML = '<th class="left-col">\u7269\u54c1\u540d</th><th class="due-col">\u30bf\u30b9\u30af\u4e00\u89a7</th>';
-    monthSlice.forEach(monthDate => {
-      const th = document.createElement('th');
-      th.textContent = monthLabel(monthDate);
-      row.appendChild(th);
-    });
-    thead.appendChild(row);
-    table.appendChild(thead);
-
-    const tbody = document.createElement('tbody');
-    items.forEach(item => {
-      const tr = document.createElement('tr');
-      const nameCell = document.createElement('td');
-      nameCell.className = 'left-col';
-      nameCell.textContent = item.itemName;
-      tr.appendChild(nameCell);
-
-      const infoCell = document.createElement('td');
-      infoCell.className = 'due-col';
-      infoCell.textContent = item.tasks.map(task => task.taskName).join(' / ');
-      infoCell.title = item.tasks.map(task => task.taskName + ' (' + task.startMonth + ' / ' + task.intervalMonths + 'M)').join('\n');
-      tr.appendChild(infoCell);
-
-      monthSlice.forEach(monthDate => {
-        const td = document.createElement('td');
-        const matchedTasks = item.tasks.filter(task => taskOccursInMonth(task, monthDate));
-        const task = matchedTasks[0];
-        if (task) {
-          td.style.background = task.color;
-          td.textContent = task.taskName;
-          td.title = matchedTasks.map(hit => hit.taskName + ' (' + hit.startMonth + ' / ' + hit.intervalMonths + 'M)').join('\n');
-        }
-        tr.appendChild(td);
-      });
-      tbody.appendChild(tr);
-    });
-
-    table.appendChild(tbody);
-    return table;
-  }
-  function generateMonthly() {
-    const startMonth = document.getElementById('monthlyStartMonth').value;
-    const horizonMonths = Number(document.getElementById('horizonMonths').value);
-    if (!Number.isFinite(horizonMonths) || horizonMonths < 1) throw new Error('表示月数は1以上にしてください。');
-    const months = buildTimelineMonths(startMonth, horizonMonths);
-    const tasks = collectMaintenanceTasks(true);
-    const monthChunks = chunkMonthTimeline(months);
-    const stack = document.createElement('div');
-    stack.className = 'matrix-stack';
-    monthChunks.forEach(slice => stack.appendChild(buildMonthlyMatrixTable(slice, tasks)));
-    resultEl.innerHTML = '';
-    resultEl.appendChild(stack);
-    showStatus('月次スケジュールを表示: ' + tasks.length + '件 / ' + horizonMonths + 'か月');
-  }
-
-  function getSettingsState() {
-    return {
-      startDate: document.getElementById('startDate').value,
-      horizonDays: document.getElementById('horizonDays').value,
-      displayMode: document.getElementById('displayMode').value,
-      monthlyStartMonth: document.getElementById('monthlyStartMonth').value,
-      horizonMonths: document.getElementById('horizonMonths').value,
-      skipWeekend: document.getElementById('skipWeekend').checked,
-      holidayList: document.getElementById('holidayList').value,
-      printCellWidth: document.getElementById('printCellWidth').value,
-      printCellHeight: document.getElementById('printCellHeight').value,
-      printColorMode: document.getElementById('printColorMode').value,
-      printWrapDays: document.getElementById('printWrapDays').value
-    };
-  }
-  function saveAppState() {
-    const state = {
-      settings: getSettingsState(),
-      orders: collectOrdersForState(),
-      maintenanceTasks: collectMaintenanceTasksForState()
-    };
-    appData.state = state;
-    persistSessionCache();
-  }
-  function loadAppState() {
-    return appData.state && typeof appData.state === 'object' ? appData.state : {};
-  }
-
-  function restoreAppState() {
-    const state = loadAppState();
-    if (state.settings) {
-      if (state.settings.startDate) document.getElementById('startDate').value = state.settings.startDate;
-      if (state.settings.horizonDays) document.getElementById('horizonDays').value = state.settings.horizonDays;
-      if (state.settings.displayMode) document.getElementById('displayMode').value = state.settings.displayMode;
-      if (state.settings.monthlyStartMonth) document.getElementById('monthlyStartMonth').value = state.settings.monthlyStartMonth;
-      if (state.settings.horizonMonths) document.getElementById('horizonMonths').value = state.settings.horizonMonths;
-      document.getElementById('skipWeekend').checked = state.settings.skipWeekend !== false;
-      document.getElementById('holidayList').value = state.settings.holidayList || '';
-      if (state.settings.printCellWidth) document.getElementById('printCellWidth').value = state.settings.printCellWidth;
-      else if (state.settings.printCellSize) document.getElementById('printCellWidth').value = state.settings.printCellSize;
-      if (state.settings.printCellHeight) document.getElementById('printCellHeight').value = state.settings.printCellHeight;
-      else if (state.settings.printRowLines) document.getElementById('printCellHeight').value = String(14 + Number(state.settings.printRowLines) * 7);
-      if (state.settings.printColorMode) document.getElementById('printColorMode').value = state.settings.printColorMode;
-      if (state.settings.printWrapDays) document.getElementById('printWrapDays').value = state.settings.printWrapDays;
-    }
-    if (Array.isArray(state.orders) && state.orders.length) {
-      ordersTbody.innerHTML = '';
-      state.orders.forEach(order => addOrderRow(order));
-    }
-    maintenanceTbody.innerHTML = '';
-    if (Array.isArray(state.maintenanceTasks) && state.maintenanceTasks.length) {
-      state.maintenanceTasks.forEach(task => addMaintenanceTaskRow(task));
-    }
-    updateDisplayModeUI();
-  }
-  function loadBackups() {
-    return appData.backups && typeof appData.backups === 'object' ? appData.backups : {};
-  }
-
-  function saveBackups(backups) {
-    appData.backups = backups && typeof backups === 'object' ? backups : {};
-    persistSessionCache();
-  }
-
-  function persistSessionCache() {
-    try {
-      const payload = {
-        patterns: appData.patterns,
-        state: appData.state,
-        backups: appData.backups
-      };
-      sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(payload));
-    } catch (e) {}
-  }
-
-  function restoreSessionCache() {
-    try {
-      const raw = sessionStorage.getItem(SESSION_CACHE_KEY);
-      if (!raw) return false;
-      const parsed = JSON.parse(raw);
-      const normalized = normalizeImportedData(parsed);
-      appData.patterns = normalized.patterns;
-      appData.state = normalized.state;
-      appData.backups = normalized.backups;
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function normalizeImportedData(raw) {
-    const safe = raw && typeof raw === 'object' ? raw : {};
-    const rawOrders = safe.state && safe.state.orders;
-    const rawMaintenanceTasks = safe.state && safe.state.maintenanceTasks;
-    return {
-      patterns: safe.patterns && typeof safe.patterns === 'object' ? safe.patterns : {},
-      state: safe.state && typeof safe.state === 'object'
-        ? {
-            settings: safe.state.settings && typeof safe.state.settings === 'object' ? safe.state.settings : {},
-            orders: Array.isArray(rawOrders)
-              ? rawOrders.map(order => ({
-                  product: order && order.product ? String(order.product) : '',
-                  dueDate: order && order.dueDate ? String(order.dueDate) : '',
-                  patternName: order && order.patternName ? String(order.patternName) : '',
-                  schedule: normalizeOrderSchedule(order && order.schedule ? order.schedule : null)
-                }))
-              : [],
-            maintenanceTasks: Array.isArray(rawMaintenanceTasks)
-              ? rawMaintenanceTasks.map(task => normalizeMaintenanceTask(task))
-              : []
-          }
-        : { settings: {}, orders: [], maintenanceTasks: [] },
-      backups: safe.backups && typeof safe.backups === 'object' ? safe.backups : {}
-    };
-  }
-  function exportJsonData() {
-    saveAppState();
-    const payload = {
-      patterns: loadPatterns(),
-      state: loadAppState(),
-      backups: loadBackups()
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'scheduler-data-' + new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-') + '.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showStatus('JSON保存しました。');
-  }
-
-  function importJsonData(file) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        const data = normalizeImportedData(parsed);
-        savePatterns(data.patterns);
-        saveBackups(data.backups);
-        appData.state = data.state;
-
-        refreshPatternSelect('標準');
-        const selectedName = loadPatterns()['標準'] ? '標準' : Object.keys(loadPatterns())[0];
-        stepsTbody.innerHTML = '';
-        if (selectedName && loadPatterns()[selectedName]) {
-          loadPatterns()[selectedName].forEach(addStepRow);
-          document.getElementById('patternName').value = selectedName;
-          document.getElementById('loadPattern').value = selectedName;
-        }
-        renderLegend();
-        restoreAppState();
-        applyPrintSettings();
-        if (!ordersTbody.querySelector('tr')) addOrderRow({ product: '', dueDate: '', patternName: selectedName || '標準' });
-        if (!maintenanceTbody.querySelector('tr')) addMaintenanceTaskRow({ itemName: '', taskName: '', startMonth: document.getElementById('monthlyStartMonth').value, intervalMonths: 12, color: '#60a5fa' });
-        updateDisplayModeUI();
-        saveAppState();
-        showStatus('JSON読込しました。');
-      } catch (e) {
-        showStatus('JSON読込に失敗しました: ' + e.message, true);
-      }
-    };
-    reader.onerror = () => showStatus('JSONファイルの読込に失敗しました。', true);
-    reader.readAsText(file);
-  }
-
   function buildTimelineDays(startDate, count, skipWeekend, holidaySet) {
     const days = [];
     let cur = new Date(startDate);
-    while (days.length < count) {
+    let guard = 0;
+    while (days.length < count && guard < 4000) {
       if (isWorkingDay(cur, skipWeekend, holidaySet)) days.push(new Date(cur));
       cur = nextWorkingDay(cur, false, new Set());
+      guard += 1;
     }
     return days;
   }
 
   function calcOrderTasks(order, steps, skipWeekend, holidaySet) {
-    const due = new Date(order.dueDate);
-    if (Number.isNaN(due.getTime())) throw new Error(order.product + ' の出荷日が不正です。');
+    const due = order.dueDate ? new Date(order.dueDate) : null;
+    if (!due || Number.isNaN(due.getTime())) return [];
     let cursor = new Date(due);
     while (!isWorkingDay(cursor, skipWeekend, holidaySet)) cursor = previousWorkingDay(cursor, skipWeekend, holidaySet);
 
     const tasks = [];
     for (let i = 0; i < steps.length; i++) {
-      const step = steps[i];
-      let stepEnd = new Date(cursor);
+      const step = normalizeStep(steps[i]);
+      const stepEnd = new Date(cursor);
       let start = new Date(cursor);
       for (let d = 1; d < step.days; d++) start = previousWorkingDay(start, skipWeekend, holidaySet);
-      tasks.push({ name: step.name, color: step.color, start: new Date(start), end: new Date(stepEnd), days: step.days });
+      tasks.push({
+        name: step.name,
+        color: step.color,
+        fill: step.fill,
+        label: step.label,
+        start: new Date(start),
+        end: stepEnd,
+        days: step.days
+      });
       cursor = previousWorkingDay(start, skipWeekend, holidaySet);
     }
     return tasks;
@@ -1131,27 +1435,20 @@
     return null;
   }
 
-  function chunkTimelineDays(days, wrapDays) {
-    if (!wrapDays || wrapDays <= 0) return [days];
-    const chunks = [];
-    for (let i = 0; i < days.length; i += wrapDays) chunks.push(days.slice(i, i + wrapDays));
-    return chunks;
-  }
-
   function buildMatrixTable(daySlice, orders, map, activePatternName, activeDraftSteps, skipWeekend, holidaySet) {
     const table = document.createElement('table');
     table.className = 'matrix';
 
     const thead = document.createElement('thead');
     const rDate = document.createElement('tr');
-    rDate.innerHTML = '<th class="left-col">日付</th><th class="due-col">出荷日</th>';
+    rDate.innerHTML = '<th class="left-col">品名</th><th class="qty-col">数量</th><th class="due-col">出荷日</th>';
     daySlice.forEach(d => {
       const th = document.createElement('th');
       th.textContent = dateLabel(d);
       rDate.appendChild(th);
     });
     const rWeek = document.createElement('tr');
-    rWeek.innerHTML = '<th class="left-col">曜日</th><th class="due-col"></th>';
+    rWeek.innerHTML = '<th class="left-col">曜日</th><th class="qty-col"></th><th class="due-col"></th>';
     daySlice.forEach(d => {
       const th = document.createElement('th');
       th.textContent = weekdayLabel(d);
@@ -1166,18 +1463,23 @@
       const steps = order.patternName === activePatternName && activeDraftSteps.length
         ? activeDraftSteps
         : map[order.patternName];
-      if (!steps) throw new Error('未登録パターンです: ' + order.patternName);
       const dueDates = Array.isArray(order.resolvedDueDates) ? order.resolvedDueDates : [order.dueDate];
       const tasks = [];
-      dueDates.filter(Boolean).forEach(dueDate => {
-        calcOrderTasks(Object.assign({}, order, { dueDate }), steps, skipWeekend, holidaySet).forEach(t => tasks.push(t));
-      });
+      if (Array.isArray(steps) && steps.length) {
+        dueDates.filter(Boolean).forEach(dueDate => {
+          calcOrderTasks(Object.assign({}, order, { dueDate }), steps, skipWeekend, holidaySet).forEach(t => tasks.push(t));
+        });
+      }
 
       const tr = document.createElement('tr');
       const tName = document.createElement('td');
       tName.className = 'left-col';
-      tName.textContent = order.product;
+      tName.textContent = order.product || '';
       tr.appendChild(tName);
+      const tQty = document.createElement('td');
+      tQty.className = 'qty-col';
+      tQty.textContent = order.qty != null ? String(order.qty) : '';
+      tr.appendChild(tQty);
       const tDue = document.createElement('td');
       tDue.className = 'due-col';
       tDue.textContent = formatDueCellText(order);
@@ -1186,11 +1488,7 @@
       daySlice.forEach(day => {
         const td = document.createElement('td');
         const task = findTaskForDate(tasks, day);
-        if (task) {
-          td.style.background = task.color;
-          td.title = task.name + ' (' + task.days + '日)';
-          td.textContent = task.name;
-        }
+        if (task) decorateCell(td, task, order.qty, task.days + '日');
         tr.appendChild(td);
       });
       tbody.appendChild(tr);
@@ -1215,15 +1513,15 @@
     const holidaySet = parseHolidaySet();
 
     if (!startText) throw new Error('表示開始日を入力してください。');
-    if (!Number.isFinite(horizon) || horizon < 5) throw new Error('営業日数は5以上にしてください。');
+    if (!Number.isFinite(horizon) || horizon < 1) throw new Error('営業日数は1以上にしてください。');
 
     const timelineDays = buildTimelineDays(new Date(startText), horizon, skipWeekend, holidaySet);
+    if (!timelineDays.length) throw new Error('表示できる営業日がありません。休日設定を確認してください。');
     const timelineStart = timelineDays[0];
     const timelineEnd = timelineDays[timelineDays.length - 1];
     const orders = resolveOrdersForGenerate(collectOrders(), timelineStart, timelineEnd, skipWeekend, holidaySet);
-    const wrapMode = document.getElementById('printWrapDays').value;
-    const wrapDays = wrapMode === '15' ? 15 : 0;
-    const dayChunks = chunkTimelineDays(timelineDays, wrapDays);
+    const wrapDays = Number(document.getElementById('printWrapDays').value) || 0;
+    const dayChunks = chunkList(timelineDays, wrapDays);
 
     const stack = document.createElement('div');
     stack.className = 'matrix-stack';
@@ -1235,7 +1533,215 @@
     resultEl.appendChild(stack);
     showStatus('日次スケジュールを表示: ' + orders.length + '件 / ' + horizon + '営業日');
   }
-  document.getElementById('addStep').addEventListener('click', () => addStepRow());
+
+  /* ===== 保存・復元 ===== */
+  function getSettingsState() {
+    return {
+      startDate: document.getElementById('startDate').value,
+      horizonDays: document.getElementById('horizonDays').value,
+      displayMode: document.getElementById('displayMode').value,
+      monthlyStartMonth: document.getElementById('monthlyStartMonth').value,
+      horizonMonths: document.getElementById('horizonMonths').value,
+      skipWeekend: document.getElementById('skipWeekend').checked,
+      holidayList: document.getElementById('holidayList').value,
+      printPaper: document.getElementById('printPaper').value,
+      printMargin: document.getElementById('printMargin').value,
+      printCellWidth: document.getElementById('printCellWidth').value,
+      printCellHeight: document.getElementById('printCellHeight').value,
+      printFontSize: document.getElementById('printFontSize').value,
+      printLeftCol: document.getElementById('printLeftCol').value,
+      printColorMode: document.getElementById('printColorMode').value,
+      printWrapDays: document.getElementById('printWrapDays').value,
+      printWrapMonths: document.getElementById('printWrapMonths').value,
+      printPreview: document.getElementById('printPreview').checked
+    };
+  }
+
+  function saveAppState() {
+    appData.state = {
+      settings: getSettingsState(),
+      steps: collectStepsSafe(),
+      orders: collectOrdersForState(),
+      maintenanceTasks: collectMaintenanceTasksForState()
+    };
+    persistSessionCache();
+  }
+
+  function loadAppState() {
+    return appData.state && typeof appData.state === 'object' ? appData.state : {};
+  }
+
+  function isBlank(value) {
+    return value === undefined || value === null || value === '';
+  }
+
+  // 旧JSONに無い項目は既定値に戻す（前の画面状態が残らないようにする）
+  function applyValue(id, value, fallback) {
+    const picked = isBlank(value) ? fallback : value;
+    if (isBlank(picked)) return;
+    document.getElementById(id).value = String(picked);
+  }
+
+  function applySelect(id, value, fallback) {
+    const sel = document.getElementById(id);
+    const target = String(isBlank(value) ? fallback : value);
+    if ([].slice.call(sel.options).some(opt => opt.value === target)) sel.value = target;
+  }
+
+  function restoreAppState() {
+    const state = loadAppState();
+    const s = state.settings && typeof state.settings === 'object' ? state.settings : {};
+
+    const now = new Date();
+    applyValue('startDate', s.startDate, toISO(now));
+    applyValue('horizonDays', s.horizonDays, '25');
+    applySelect('displayMode', s.displayMode, 'daily');
+    applyValue('monthlyStartMonth', s.monthlyStartMonth, monthValue(now));
+    applyValue('horizonMonths', s.horizonMonths, '24');
+    document.getElementById('skipWeekend').checked = s.skipWeekend !== false;
+    document.getElementById('holidayList').value = s.holidayList || '';
+
+    applySelect('printPaper', s.printPaper, 'a4-landscape');
+    applyValue('printMargin', s.printMargin, '10');
+    // 旧版の設定キー（printCellSize / printRowLines）も引き継ぐ
+    applyValue('printCellWidth', isBlank(s.printCellWidth) ? s.printCellSize : s.printCellWidth, '36');
+    const legacyHeight = isBlank(s.printRowLines) ? '' : String(14 + Number(s.printRowLines) * 7);
+    applyValue('printCellHeight', isBlank(s.printCellHeight) ? legacyHeight : s.printCellHeight, '28');
+    applyValue('printFontSize', s.printFontSize, '10');
+    applyValue('printLeftCol', s.printLeftCol, '34');
+    applySelect('printColorMode', s.printColorMode, 'color');
+    applySelect('printWrapDays', s.printWrapDays, 'none');
+    applySelect('printWrapMonths', s.printWrapMonths, '12');
+    document.getElementById('printPreview').checked = s.printPreview === true;
+
+    if (Array.isArray(state.steps) && state.steps.length) {
+      stepsTbody.innerHTML = '';
+      state.steps.forEach(addStepRow);
+      renderLegend();
+    }
+    // 読み込んだ内容で置き換える（空なら空にして、後段で空行を1行足す）
+    ordersTbody.innerHTML = '';
+    if (Array.isArray(state.orders) && state.orders.length) {
+      state.orders.forEach(addOrderRow);
+    }
+    maintenanceTbody.innerHTML = '';
+    if (Array.isArray(state.maintenanceTasks) && state.maintenanceTasks.length) {
+      state.maintenanceTasks.forEach(addMaintenanceTaskRow);
+    }
+    updateDisplayModeUI();
+  }
+
+  function loadBackups() {
+    return appData.backups && typeof appData.backups === 'object' ? appData.backups : {};
+  }
+
+  function saveBackups(backups) {
+    appData.backups = backups && typeof backups === 'object' ? backups : {};
+    persistSessionCache();
+  }
+
+  function persistSessionCache() {
+    try {
+      sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({
+        version: DATA_VERSION,
+        patterns: appData.patterns,
+        state: appData.state,
+        backups: appData.backups
+      }));
+    } catch (e) {}
+  }
+
+  function restoreSessionCache() {
+    try {
+      const raw = sessionStorage.getItem(SESSION_CACHE_KEY);
+      if (!raw) return false;
+      const normalized = normalizeImportedData(JSON.parse(raw));
+      appData.patterns = normalized.patterns;
+      appData.state = normalized.state;
+      appData.backups = normalized.backups;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // 旧版（数量・塗り方・枠内表示・月次タスクが無いJSON）もそのまま読み込めるようにする
+  function normalizeImportedData(raw) {
+    const safe = raw && typeof raw === 'object' ? raw : {};
+    const rawState = safe.state && typeof safe.state === 'object' ? safe.state : {};
+    return {
+      patterns: normalizePatternMap(safe.patterns),
+      state: {
+        settings: rawState.settings && typeof rawState.settings === 'object' ? rawState.settings : {},
+        steps: Array.isArray(rawState.steps) ? rawState.steps.map(normalizeStep) : [],
+        orders: Array.isArray(rawState.orders) ? rawState.orders.map(normalizeOrder) : [],
+        maintenanceTasks: Array.isArray(rawState.maintenanceTasks) ? rawState.maintenanceTasks.map(normalizeMaintenanceTask) : []
+      },
+      backups: safe.backups && typeof safe.backups === 'object' ? safe.backups : {}
+    };
+  }
+
+  function exportJsonData() {
+    saveAppState();
+    const payload = {
+      version: DATA_VERSION,
+      patterns: loadPatterns(),
+      state: loadAppState(),
+      backups: loadBackups()
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'scheduler-data-' + new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-') + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showStatus('JSON保存しました。');
+  }
+
+  function importJsonData(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        const isLegacy = !parsed || typeof parsed.version !== 'number';
+        const data = normalizeImportedData(parsed);
+        savePatterns(data.patterns);
+        saveBackups(data.backups);
+        appData.state = data.state;
+
+        if (!Object.keys(loadPatterns()).length) savePatterns({ '標準': SAMPLE_STEPS });
+        const patternNames = Object.keys(loadPatterns());
+        const selectedName = loadPatterns()['標準'] ? '標準' : patternNames[0];
+        refreshPatternSelect(selectedName);
+        stepsTbody.innerHTML = '';
+        if (selectedName && loadPatterns()[selectedName]) {
+          loadPatterns()[selectedName].forEach(addStepRow);
+          document.getElementById('patternName').value = selectedName;
+          document.getElementById('loadPattern').value = selectedName;
+        }
+        renderLegend();
+        restoreAppState();
+        applyPrintSettings();
+        if (!ordersTbody.querySelector('tr')) addOrderRow({ patternName: selectedName || '標準' });
+        if (!maintenanceTbody.querySelector('tr')) addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
+        updateDisplayModeUI();
+        saveAppState();
+        showStatus(isLegacy
+          ? '旧形式のJSONを読み込みました。数量・塗り方・枠内表示などの新項目は既定値で補完しています。'
+          : 'JSON読込しました。');
+      } catch (e) {
+        showStatus('JSON読込に失敗しました: ' + e.message, true);
+      }
+    };
+    reader.onerror = () => showStatus('JSONファイルの読込に失敗しました。', true);
+    reader.readAsText(file);
+  }
+
+  /* ===== イベント登録 ===== */
+  document.getElementById('addStep').addEventListener('click', () => { addStepRow(); saveAppState(); });
   document.getElementById('applySample').addEventListener('click', () => {
     stepsTbody.innerHTML = '';
     SAMPLE_STEPS.forEach(addStepRow);
@@ -1280,25 +1786,27 @@
     saveAppState();
   });
 
-  document.getElementById('addMaintenanceTask').addEventListener('click', () => {
-    addMaintenanceTaskRow({ itemName: '', taskName: '', startMonth: document.getElementById('monthlyStartMonth').value, intervalMonths: 12, color: '#60a5fa' });
-    saveAppState();
-  });
-  document.getElementById('clearMaintenanceTasks').addEventListener('click', () => {
-    if (!window.confirm('月次タスクをすべて削除します。')) return;
-    maintenanceTbody.innerHTML = '';
-    addMaintenanceTaskRow({ itemName: '', taskName: '', startMonth: document.getElementById('monthlyStartMonth').value, intervalMonths: 12, color: '#60a5fa' });
-    showStatus('月次タスクをクリアしました');
-    saveAppState();
-  });
   document.getElementById('addOrder').addEventListener('click', () => { addOrderRow(); saveAppState(); });
   document.getElementById('clearOrders').addEventListener('click', () => {
     if (!window.confirm('登録済みの注文をすべて削除します。本当にいいですか？')) return;
     ordersTbody.innerHTML = '';
-    addOrderRow({ product: '', dueDate: '', patternName: '標準' });
+    addOrderRow({ patternName: document.getElementById('loadPattern').value || '標準' });
     showStatus('注文をクリアしました。');
     saveAppState();
   });
+
+  document.getElementById('addMaintenanceTask').addEventListener('click', () => {
+    addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
+    saveAppState();
+  });
+  document.getElementById('clearMaintenanceTasks').addEventListener('click', () => {
+    if (!window.confirm('メンテナンスタスクをすべて削除します。本当にいいですか？')) return;
+    maintenanceTbody.innerHTML = '';
+    addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
+    showStatus('メンテナンスタスクをクリアしました。');
+    saveAppState();
+  });
+
   document.getElementById('generate').addEventListener('click', () => {
     try { generate(); } catch (e) { showStatus(e.message, true); }
   });
@@ -1314,12 +1822,12 @@
     importJsonData(file);
     e.target.value = '';
   });
+
   document.getElementById('scheduleMode').addEventListener('change', toggleRecurringFields);
   document.getElementById('recurringType').addEventListener('change', toggleRecurringFields);
   document.getElementById('saveSchedule').addEventListener('click', () => {
     if (!editingScheduleRow) return;
-    const schedule = buildScheduleFromModal();
-    setRowSchedule(editingScheduleRow, schedule);
+    setRowSchedule(editingScheduleRow, buildScheduleFromModal());
     saveAppState();
     closeScheduleModal();
     showStatus('繰り返し設定を保存しました。');
@@ -1328,31 +1836,50 @@
   scheduleModal.addEventListener('click', e => {
     if (e.target === scheduleModal) closeScheduleModal();
   });
+
   document.getElementById('displayMode').addEventListener('change', () => {
     updateDisplayModeUI();
     saveAppState();
   });
   ['startDate', 'horizonDays', 'holidayList', 'monthlyStartMonth', 'horizonMonths'].forEach(id => {
-    document.getElementById(id).addEventListener('input', saveAppState);
+    document.getElementById(id).addEventListener('input', () => { saveAppState(); updatePrintFit(); });
   });
   document.getElementById('addHoliday').addEventListener('click', addHolidayFromPicker);
   document.getElementById('holidayPicker').addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); addHolidayFromPicker(); }
   });
   document.getElementById('skipWeekend').addEventListener('change', saveAppState);
-  document.getElementById('printCellWidth').addEventListener('input', () => { applyPrintSettings(); saveAppState(); });
-  document.getElementById('printCellHeight').addEventListener('input', () => { applyPrintSettings(); saveAppState(); });
-  document.getElementById('printColorMode').addEventListener('change', () => { applyPrintSettings(); saveAppState(); });
-  document.getElementById('printWrapDays').addEventListener('change', saveAppState);
+
+  ['printCellWidth', 'printCellHeight', 'printFontSize', 'printLeftCol', 'printMargin'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => { applyPrintSettings(); saveAppState(); });
+  });
+  ['printPaper', 'printColorMode', 'printWrapDays', 'printWrapMonths'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => { applyPrintSettings(); saveAppState(); });
+  });
+  document.getElementById('printPreview').addEventListener('change', () => { applyPrintSettings(); saveAppState(); });
+  document.getElementById('autoFitPrint').addEventListener('click', autoFitPrintWidth);
   document.getElementById('printPdf').addEventListener('click', () => {
     applyPrintSettings();
     window.print();
   });
 
+  document.addEventListener('click', e => {
+    if (!colorPopover.classList.contains('open')) return;
+    if (colorPopover.contains(e.target)) return;
+    closeColorPresets();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closeColorPresets(); }
+  });
+  window.addEventListener('resize', closeColorPresets);
+  window.addEventListener('scroll', closeColorPresets, true);
+
+  /* ===== 初期化 ===== */
   const today = new Date();
   document.getElementById('startDate').value = toISO(today);
   document.getElementById('monthlyStartMonth').value = monthValue(today);
 
+  buildColorPresetGrid();
   const restoredFromSession = restoreSessionCache();
 
   const defaultMap = loadPatterns();
@@ -1366,8 +1893,8 @@
   renderLegend();
   restoreAppState();
   applyPrintSettings();
-  if (!ordersTbody.querySelector('tr')) addOrderRow({ product: '', dueDate: '', patternName: '標準' });
-  if (!maintenanceTbody.querySelector('tr')) addMaintenanceTaskRow({ itemName: '', taskName: '', startMonth: document.getElementById('monthlyStartMonth').value, intervalMonths: 12, color: '#60a5fa' });
+  if (!ordersTbody.querySelector('tr')) addOrderRow({ patternName: '標準' });
+  if (!maintenanceTbody.querySelector('tr')) addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
   updateDisplayModeUI();
   saveAppState();
   if (restoredFromSession) showStatus('ページ再読込のため一時キャッシュを復元しました。確定保存はJSON保存を使ってください。');
