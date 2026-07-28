@@ -13,9 +13,10 @@
       --print-body-height: 28px;
       --print-head-font-size: 9px;
       --print-body-font-size: 10px;
-      --print-left-col: 34mm;
-      --print-qty-col: 14mm;
-      --print-due-col: 24mm;
+      /* 端数pxによる印刷時のはみ出しを避けるため、JSから整数pxで設定する */
+      --print-left-col: 129px;
+      --print-qty-col: 53px;
+      --print-due-col: 91px;
     }
     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f3f6fc; color: #0f172a; }
     .container { max-width: 1280px; margin: 0 auto; padding: 16px; }
@@ -263,6 +264,10 @@
         <input type="number" id="printMargin" min="3" max="25" step="1" value="10">
       </div>
       <div>
+        <label for="printSafety">安全マージン（mm）</label>
+        <input type="number" id="printSafety" min="0" max="15" step="1" value="3">
+      </div>
+      <div>
         <label for="printCellWidth">セル横幅 <span class="val" id="printCellWidthVal">36px</span></label>
         <input type="range" id="printCellWidth" min="12" max="96" value="36">
       </div>
@@ -424,6 +429,8 @@
     'a3-portrait': { label: 'A3 縦', css: 'A3 portrait', width: 297, height: 420 }
   };
   const STACK_GAP_PX = 10;
+  // border-collapse の外枠は表の箱から1pxずつはみ出すため、左右・上下で2px分を見込む
+  const TABLE_BORDER_PX = 2;
   const MM_PER_PX = 25.4 / 96;
   const LABEL_MODES = ['name', 'qty', 'both', 'none'];
 
@@ -571,6 +578,7 @@
       paperKey: PAPER_SIZES[paperKey] ? paperKey : 'a4-landscape',
       paper: PAPER_SIZES[paperKey] || PAPER_SIZES['a4-landscape'],
       margin: clampNum(document.getElementById('printMargin').value, 3, 25, 10),
+      safety: clampNum(document.getElementById('printSafety').value, 0, 15, 3),
       cellWidth: clampNum(document.getElementById('printCellWidth').value, 12, 96, 36),
       headHeight: clampNum(document.getElementById('printHeadHeight').value, 12, 72, 24),
       headFontSize: clampNum(document.getElementById('printHeadFontSize').value, 5, 18, 9),
@@ -594,9 +602,10 @@
     root.setProperty('--print-head-font-size', cfg.headFontSize + 'px');
     root.setProperty('--print-body-height', cfg.bodyHeight + 'px');
     root.setProperty('--print-body-font-size', cfg.bodyFontSize + 'px');
-    root.setProperty('--print-left-col', cfg.leftCol + 'mm');
-    root.setProperty('--print-qty-col', cfg.qtyCol + 'mm');
-    root.setProperty('--print-due-col', cfg.dueCol + 'mm');
+    // mm指定だと端数pxになり印刷時に切り上げられてはみ出すため、整数pxで指定する
+    root.setProperty('--print-left-col', mmToPx(cfg.leftCol) + 'px');
+    root.setProperty('--print-qty-col', mmToPx(cfg.qtyCol) + 'px');
+    root.setProperty('--print-due-col', mmToPx(cfg.dueCol) + 'px');
     document.documentElement.setAttribute('data-print-color', cfg.colorMode);
     document.getElementById('pageRule').textContent =
       '@page { size: ' + cfg.paper.css + '; margin: ' + cfg.margin + 'mm; }';
@@ -626,11 +635,24 @@
     };
   }
 
+  function mmToPx(mm) {
+    return Math.round(mm / MM_PER_PX);
+  }
+
+  // 固定列の合計幅（px）。端数を出さないよう整数pxで扱う。
+  function fixedColumnsPx(cfg) {
+    return mmToPx(cfg.leftCol) + mmToPx(cfg.qtyCol) + mmToPx(cfg.dueCol);
+  }
+
   function measurePrintWidth(cfg) {
     const cols = columnsPerPrintRow(cfg);
-    const available = cfg.paper.width - cfg.margin * 2;
-    const used = cfg.leftCol + cfg.qtyCol + cfg.dueCol + cols.count * cfg.cellWidth * MM_PER_PX;
-    return { count: cols.count, unit: cols.unit, available, used };
+    const usedPx = fixedColumnsPx(cfg) + cols.count * cfg.cellWidth + TABLE_BORDER_PX;
+    return {
+      count: cols.count,
+      unit: cols.unit,
+      available: cfg.paper.width - cfg.margin * 2 - cfg.safety,
+      used: usedPx * MM_PER_PX
+    };
   }
 
   // 出力される行数（月次は同じ物品名をまとめた後の行数）
@@ -654,10 +676,10 @@
     const stacks = Math.max(1, Math.ceil(total / Math.max(1, perRow)));
     const headRows = isMonthly ? 1 : 2;
     const bodyRows = Math.max(1, countOutputRows());
-    const usedPx = stacks * (headRows * cfg.headHeight + bodyRows * cfg.bodyHeight) + STACK_GAP_PX * (stacks - 1);
+    const usedPx = stacks * (headRows * cfg.headHeight + bodyRows * cfg.bodyHeight + TABLE_BORDER_PX) + STACK_GAP_PX * (stacks - 1);
     return {
       stacks, headRows, bodyRows,
-      available: cfg.paper.height - cfg.margin * 2,
+      available: cfg.paper.height - cfg.margin * 2 - cfg.safety,
       used: usedPx * MM_PER_PX
     };
   }
@@ -667,22 +689,25 @@
     const w = measurePrintWidth(config);
     const h = measurePrintHeight(config);
     const el = document.getElementById('printFit');
-    const wFits = w.used <= w.available + 0.5;
-    const hFits = h.used <= h.available + 0.5;
+    const wFits = w.used <= w.available;
+    const hFits = h.used <= h.available;
+    // 実寸より小さく見せないよう、使用量は切り上げ・使用可能量は切り捨てで表示する
+    const up = v => Math.ceil(v * 10) / 10;
+    const down = v => Math.floor(v * 10) / 10;
     el.className = 'fit-note ' + (wFits && hFits ? 'fit-ok' : 'fit-ng');
     el.textContent =
       (wFits && hFits ? '✔ 用紙1枚に収まります' : '⚠ 用紙からはみ出します') +
-      '　横: 約' + w.used.toFixed(0) + 'mm / ' + w.available.toFixed(0) + 'mm ' + (wFits ? '✔' : '✕') +
-      '　縦: 約' + h.used.toFixed(0) + 'mm / ' + h.available.toFixed(0) + 'mm ' + (hFits ? '✔' : '✕') +
-      '　（' + config.paper.label + '・余白' + config.margin + 'mm／1段' + w.count + w.unit +
-      '×' + h.stacks + '段／' + h.bodyRows + '行）';
+      '　横: ' + up(w.used).toFixed(1) + ' / ' + down(w.available).toFixed(1) + 'mm ' + (wFits ? '✔' : '✕') +
+      '　縦: ' + up(h.used).toFixed(1) + ' / ' + down(h.available).toFixed(1) + 'mm ' + (hFits ? '✔' : '✕') +
+      '　（' + config.paper.label + '・余白' + config.margin + 'mm・安全マージン' + config.safety + 'mm／1段' +
+      w.count + w.unit + '×' + h.stacks + '段／' + h.bodyRows + '行）';
   }
 
   function autoFitPrintWidth() {
     const cfg = getPrintConfig();
     const m = measurePrintWidth(cfg);
-    const perColMm = (m.available - cfg.leftCol - cfg.qtyCol - cfg.dueCol) / m.count;
-    const px = Math.floor(perColMm / MM_PER_PX);
+    const availablePx = Math.floor(m.available / MM_PER_PX) - fixedColumnsPx(cfg) - TABLE_BORDER_PX;
+    const px = Math.floor(availablePx / m.count);
     if (!Number.isFinite(px) || px < 12) {
       document.getElementById('printCellWidth').value = 12;
       applyPrintSettings();
@@ -700,8 +725,8 @@
   function autoFitPrintHeight() {
     const cfg = getPrintConfig();
     const h = measurePrintHeight(cfg);
-    const availablePx = (h.available / MM_PER_PX) - STACK_GAP_PX * (h.stacks - 1);
-    const perStackPx = availablePx / h.stacks;
+    const availablePx = Math.floor(h.available / MM_PER_PX) - STACK_GAP_PX * (h.stacks - 1);
+    const perStackPx = availablePx / h.stacks - TABLE_BORDER_PX;
     const ratio = cfg.headHeight / cfg.bodyHeight;
     const bodyPx = Math.floor(perStackPx / (h.headRows * ratio + h.bodyRows));
     if (!Number.isFinite(bodyPx) || bodyPx < 14) {
@@ -1684,6 +1709,7 @@
       holidayList: document.getElementById('holidayList').value,
       printPaper: document.getElementById('printPaper').value,
       printMargin: document.getElementById('printMargin').value,
+      printSafety: document.getElementById('printSafety').value,
       printCellWidth: document.getElementById('printCellWidth').value,
       printHeadHeight: document.getElementById('printHeadHeight').value,
       printHeadFontSize: document.getElementById('printHeadFontSize').value,
@@ -1744,6 +1770,7 @@
 
     applySelect('printPaper', s.printPaper, 'a4-landscape');
     applyValue('printMargin', s.printMargin, '10');
+    applyValue('printSafety', s.printSafety, '3');
     // 旧版の設定キー（printCellSize / printRowLines / printCellHeight / printFontSize）も引き継ぐ
     applyValue('printCellWidth', isBlank(s.printCellWidth) ? s.printCellSize : s.printCellWidth, '36');
     const legacyRowHeight = isBlank(s.printRowLines) ? '' : String(14 + Number(s.printRowLines) * 7);
@@ -1997,7 +2024,7 @@
   });
   document.getElementById('skipWeekend').addEventListener('change', saveAppState);
 
-  ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'printLeftCol', 'printMargin'].forEach(id => {
+  ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'printLeftCol', 'printMargin', 'printSafety'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => { applyPrintSettings(); saveAppState(); });
   });
   ['printPaper', 'printColorMode', 'printWrapDays', 'printWrapMonths'].forEach(id => {
