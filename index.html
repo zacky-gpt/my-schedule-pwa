@@ -9,8 +9,10 @@
   <style>
     :root {
       --print-cell-width: 36px;
-      --print-cell-height: 28px;
-      --print-font-size: 10px;
+      --print-head-height: 24px;
+      --print-body-height: 28px;
+      --print-head-font-size: 9px;
+      --print-body-font-size: 10px;
       --print-left-col: 34mm;
       --print-qty-col: 14mm;
       --print-due-col: 24mm;
@@ -83,9 +85,10 @@
     /* 画面上での印刷サイズ確認 */
     body.print-preview .matrix th, body.print-preview .matrix td {
       width: var(--print-cell-width); min-width: var(--print-cell-width); max-width: var(--print-cell-width);
-      height: var(--print-cell-height); padding: 1px; font-size: var(--print-font-size);
-      line-height: 1.15; overflow: hidden;
+      padding: 1px; line-height: 1.15; overflow: hidden;
     }
+    body.print-preview .matrix th { height: var(--print-head-height); font-size: var(--print-head-font-size); }
+    body.print-preview .matrix td { height: var(--print-body-height); font-size: var(--print-body-font-size); }
     body.print-preview .matrix .left-col { width: var(--print-left-col); min-width: var(--print-left-col); max-width: var(--print-left-col); }
     body.print-preview .matrix .qty-col { width: var(--print-qty-col); min-width: var(--print-qty-col); max-width: var(--print-qty-col); }
     body.print-preview .matrix .due-col { width: var(--print-due-col); min-width: var(--print-due-col); max-width: var(--print-due-col); }
@@ -102,9 +105,10 @@
       .matrix { width: auto; }
       .matrix th, .matrix td {
         width: var(--print-cell-width); min-width: var(--print-cell-width); max-width: var(--print-cell-width);
-        height: var(--print-cell-height); padding: 1px; font-size: var(--print-font-size);
+        padding: 1px;
       }
-      .matrix td { line-height: 1.15; vertical-align: middle; overflow: hidden; }
+      .matrix th { height: var(--print-head-height); font-size: var(--print-head-font-size); line-height: 1.1; overflow: hidden; }
+      .matrix td { height: var(--print-body-height); font-size: var(--print-body-font-size); line-height: 1.15; vertical-align: middle; overflow: hidden; }
       .matrix td, .matrix th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .matrix .left-col { width: var(--print-left-col); min-width: var(--print-left-col); max-width: var(--print-left-col); }
       .matrix .qty-col { width: var(--print-qty-col); min-width: var(--print-qty-col); max-width: var(--print-qty-col); }
@@ -215,9 +219,10 @@
     </table></div>
     <div class="row" style="margin-top:8px;">
       <button id="addOrder" class="secondary">注文行追加</button>
+      <button id="sortOrders" class="secondary">出荷日順に並べ替え</button>
       <button id="clearOrders" class="danger">注文をクリア</button>
     </div>
-    <p class="hint">品名・数量・出荷日はすべて空欄のままでも出力できます（空行・記入欄として使えます）。「設定」から繰り返し（毎週／第n週／毎月）も指定できます。</p>
+    <p class="hint">品名・数量・出荷日はすべて空欄のままでも出力できます（空行・記入欄として使えます）。「設定」から繰り返し（毎週／第n週／毎月）も指定できます。並べ替えは出荷日の早い順で、繰り返し行は次回予定日、日付なしの行は最後にまとめます。</p>
   </section>
 
   <section class="card hidden" id="maintenanceSection">
@@ -228,6 +233,7 @@
     </table></div>
     <div class="row" style="margin-top:8px;">
       <button id="addMaintenanceTask" class="secondary">タスク追加</button>
+      <button id="sortMaintenanceTasks" class="secondary">開始月順に並べ替え</button>
       <button id="clearMaintenanceTasks" class="danger">タスクをクリア</button>
     </div>
     <p class="hint">同じ物品名のタスクは1行にまとめて表示されます。物品名・数量・開始月が空欄の行はそのまま空行として出力されます。</p>
@@ -261,12 +267,20 @@
         <input type="range" id="printCellWidth" min="12" max="96" value="36">
       </div>
       <div>
-        <label for="printCellHeight">セル縦幅 <span class="val" id="printCellHeightVal">28px</span></label>
-        <input type="range" id="printCellHeight" min="14" max="72" value="28">
+        <label for="printHeadHeight">見出し行の高さ <span class="val" id="printHeadHeightVal">24px</span></label>
+        <input type="range" id="printHeadHeight" min="12" max="72" value="24">
       </div>
       <div>
-        <label for="printFontSize">印刷文字サイズ <span class="val" id="printFontSizeVal">10px</span></label>
-        <input type="range" id="printFontSize" min="5" max="18" value="10">
+        <label for="printHeadFontSize">見出しの文字サイズ <span class="val" id="printHeadFontSizeVal">9px</span></label>
+        <input type="range" id="printHeadFontSize" min="5" max="18" value="9">
+      </div>
+      <div>
+        <label for="printBodyHeight">本文行の高さ <span class="val" id="printBodyHeightVal">28px</span></label>
+        <input type="range" id="printBodyHeight" min="14" max="72" value="28">
+      </div>
+      <div>
+        <label for="printBodyFontSize">本文の文字サイズ <span class="val" id="printBodyFontSizeVal">10px</span></label>
+        <input type="range" id="printBodyFontSize" min="5" max="18" value="10">
       </div>
       <div>
         <label for="printLeftCol">品名列の幅 <span class="val" id="printLeftColVal">34mm</span></label>
@@ -301,6 +315,7 @@
     </div>
     <div class="row" style="margin-top:8px;">
       <button id="autoFitPrint" class="secondary">用紙幅に自動フィット</button>
+      <button id="autoFitPrintHeight" class="secondary">用紙高さに自動フィット</button>
       <label class="inline"><input type="checkbox" id="printPreview"> 画面で印刷サイズを確認</label>
       <button id="printPdf" class="primary">印刷 / PDF出力</button>
     </div>
@@ -403,11 +418,12 @@
   ];
 
   const PAPER_SIZES = {
-    'a4-landscape': { label: 'A4 横', css: 'A4 landscape', width: 297 },
-    'a4-portrait': { label: 'A4 縦', css: 'A4 portrait', width: 210 },
-    'a3-landscape': { label: 'A3 横', css: 'A3 landscape', width: 420 },
-    'a3-portrait': { label: 'A3 縦', css: 'A3 portrait', width: 297 }
+    'a4-landscape': { label: 'A4 横', css: 'A4 landscape', width: 297, height: 210 },
+    'a4-portrait': { label: 'A4 縦', css: 'A4 portrait', width: 210, height: 297 },
+    'a3-landscape': { label: 'A3 横', css: 'A3 landscape', width: 420, height: 297 },
+    'a3-portrait': { label: 'A3 縦', css: 'A3 portrait', width: 297, height: 420 }
   };
+  const STACK_GAP_PX = 10;
   const MM_PER_PX = 25.4 / 96;
   const LABEL_MODES = ['name', 'qty', 'both', 'none'];
 
@@ -556,8 +572,10 @@
       paper: PAPER_SIZES[paperKey] || PAPER_SIZES['a4-landscape'],
       margin: clampNum(document.getElementById('printMargin').value, 3, 25, 10),
       cellWidth: clampNum(document.getElementById('printCellWidth').value, 12, 96, 36),
-      cellHeight: clampNum(document.getElementById('printCellHeight').value, 14, 72, 28),
-      fontSize: clampNum(document.getElementById('printFontSize').value, 5, 18, 10),
+      headHeight: clampNum(document.getElementById('printHeadHeight').value, 12, 72, 24),
+      headFontSize: clampNum(document.getElementById('printHeadFontSize').value, 5, 18, 9),
+      bodyHeight: clampNum(document.getElementById('printBodyHeight').value, 14, 72, 28),
+      bodyFontSize: clampNum(document.getElementById('printBodyFontSize').value, 5, 18, 10),
       leftCol: clampNum(document.getElementById('printLeftCol').value, 16, 80, 34),
       qtyCol: 14,
       dueCol: 24,
@@ -572,8 +590,10 @@
     const cfg = getPrintConfig();
     const root = document.documentElement.style;
     root.setProperty('--print-cell-width', cfg.cellWidth + 'px');
-    root.setProperty('--print-cell-height', cfg.cellHeight + 'px');
-    root.setProperty('--print-font-size', cfg.fontSize + 'px');
+    root.setProperty('--print-head-height', cfg.headHeight + 'px');
+    root.setProperty('--print-head-font-size', cfg.headFontSize + 'px');
+    root.setProperty('--print-body-height', cfg.bodyHeight + 'px');
+    root.setProperty('--print-body-font-size', cfg.bodyFontSize + 'px');
     root.setProperty('--print-left-col', cfg.leftCol + 'mm');
     root.setProperty('--print-qty-col', cfg.qtyCol + 'mm');
     root.setProperty('--print-due-col', cfg.dueCol + 'mm');
@@ -583,8 +603,10 @@
     document.body.classList.toggle('print-preview', cfg.preview);
 
     document.getElementById('printCellWidthVal').textContent = cfg.cellWidth + 'px';
-    document.getElementById('printCellHeightVal').textContent = cfg.cellHeight + 'px';
-    document.getElementById('printFontSizeVal').textContent = cfg.fontSize + 'px';
+    document.getElementById('printHeadHeightVal').textContent = cfg.headHeight + 'px';
+    document.getElementById('printHeadFontSizeVal').textContent = cfg.headFontSize + 'px';
+    document.getElementById('printBodyHeightVal').textContent = cfg.bodyHeight + 'px';
+    document.getElementById('printBodyFontSizeVal').textContent = cfg.bodyFontSize + 'px';
     document.getElementById('printLeftColVal').textContent = cfg.leftCol + 'mm';
     updatePrintFit(cfg);
   }
@@ -611,15 +633,49 @@
     return { count: cols.count, unit: cols.unit, available, used };
   }
 
+  // 出力される行数（月次は同じ物品名をまとめた後の行数）
+  function countOutputRows() {
+    if (getDisplayMode() !== 'monthly') return ordersTbody.querySelectorAll('tr').length;
+    const seen = new Set();
+    let count = 0;
+    collectMaintenanceTasksForState().forEach((task, index) => {
+      const key = task.itemName ? 'name:' + task.itemName : 'index:' + index;
+      if (!seen.has(key)) { seen.add(key); count += 1; }
+    });
+    return count;
+  }
+
+  function measurePrintHeight(cfg) {
+    const isMonthly = getDisplayMode() === 'monthly';
+    const total = isMonthly
+      ? clampNum(document.getElementById('horizonMonths').value, 1, 400, 24)
+      : clampNum(document.getElementById('horizonDays').value, 1, 400, 25);
+    const perRow = columnsPerPrintRow(cfg).count;
+    const stacks = Math.max(1, Math.ceil(total / Math.max(1, perRow)));
+    const headRows = isMonthly ? 1 : 2;
+    const bodyRows = Math.max(1, countOutputRows());
+    const usedPx = stacks * (headRows * cfg.headHeight + bodyRows * cfg.bodyHeight) + STACK_GAP_PX * (stacks - 1);
+    return {
+      stacks, headRows, bodyRows,
+      available: cfg.paper.height - cfg.margin * 2,
+      used: usedPx * MM_PER_PX
+    };
+  }
+
   function updatePrintFit(cfg) {
     const config = cfg || getPrintConfig();
-    const m = measurePrintWidth(config);
+    const w = measurePrintWidth(config);
+    const h = measurePrintHeight(config);
     const el = document.getElementById('printFit');
-    const fits = m.used <= m.available + 0.5;
-    el.className = 'fit-note ' + (fits ? 'fit-ok' : 'fit-ng');
-    el.textContent = (fits ? '✔ 用紙に収まります' : '⚠ 用紙からはみ出します（縮小されて印刷されます）') +
-      '： 1段 ' + m.count + m.unit + '分 = 約' + m.used.toFixed(0) + 'mm / 印刷可能幅 ' + m.available.toFixed(0) +
-      'mm（' + config.paper.label + '・余白' + config.margin + 'mm）';
+    const wFits = w.used <= w.available + 0.5;
+    const hFits = h.used <= h.available + 0.5;
+    el.className = 'fit-note ' + (wFits && hFits ? 'fit-ok' : 'fit-ng');
+    el.textContent =
+      (wFits && hFits ? '✔ 用紙1枚に収まります' : '⚠ 用紙からはみ出します') +
+      '　横: 約' + w.used.toFixed(0) + 'mm / ' + w.available.toFixed(0) + 'mm ' + (wFits ? '✔' : '✕') +
+      '　縦: 約' + h.used.toFixed(0) + 'mm / ' + h.available.toFixed(0) + 'mm ' + (hFits ? '✔' : '✕') +
+      '　（' + config.paper.label + '・余白' + config.margin + 'mm／1段' + w.count + w.unit +
+      '×' + h.stacks + '段／' + h.bodyRows + '行）';
   }
 
   function autoFitPrintWidth() {
@@ -631,7 +687,7 @@
       document.getElementById('printCellWidth').value = 12;
       applyPrintSettings();
       saveAppState();
-      showStatus('列が多すぎて収まりません。「出力折返し」で段分けするか、品名列を細くしてください。', true);
+      showStatus('列が多すぎて横幅が収まりません。「出力折返し」で段分けするか、品名列を細くしてください。', true);
       return;
     }
     const fitted = Math.min(96, px);
@@ -639,6 +695,30 @@
     applyPrintSettings();
     saveAppState();
     showStatus('セル横幅を ' + fitted + 'px に自動調整しました（1段 ' + m.count + m.unit + '分）。');
+  }
+
+  function autoFitPrintHeight() {
+    const cfg = getPrintConfig();
+    const h = measurePrintHeight(cfg);
+    const availablePx = (h.available / MM_PER_PX) - STACK_GAP_PX * (h.stacks - 1);
+    const perStackPx = availablePx / h.stacks;
+    const ratio = cfg.headHeight / cfg.bodyHeight;
+    const bodyPx = Math.floor(perStackPx / (h.headRows * ratio + h.bodyRows));
+    if (!Number.isFinite(bodyPx) || bodyPx < 14) {
+      document.getElementById('printBodyHeight').value = 14;
+      document.getElementById('printHeadHeight').value = 12;
+      applyPrintSettings();
+      saveAppState();
+      showStatus('行数が多すぎて1枚に収まりません。行を減らすか、用紙サイズを大きくしてください。', true);
+      return;
+    }
+    const body = Math.min(72, bodyPx);
+    const head = Math.max(12, Math.min(72, Math.round(body * ratio)));
+    document.getElementById('printBodyHeight').value = body;
+    document.getElementById('printHeadHeight').value = head;
+    applyPrintSettings();
+    saveAppState();
+    showStatus('本文行を ' + body + 'px / 見出し行を ' + head + 'px に自動調整しました（' + h.bodyRows + '行 × ' + h.stacks + '段）。');
   }
 
   /* ===== 営業日計算 ===== */
@@ -1040,6 +1120,64 @@
     const rows = collectOrdersForState();
     if (!rows.length) throw new Error('注文行を1行以上追加してください。');
     return rows;
+  }
+
+  // 出荷日の早い順に並べ替える。繰り返し行は次回予定日、日付なしの行は末尾へ。
+  function sortOrdersByDueDate() {
+    const startText = document.getElementById('startDate').value;
+    const baseDate = startText ? new Date(startText) : new Date();
+    const base = Number.isNaN(baseDate.getTime()) ? new Date() : baseDate;
+    const rows = [].slice.call(ordersTbody.querySelectorAll('tr')).map((tr, index) => {
+      const schedule = getRowSchedule(tr);
+      let time = Infinity;
+      if (schedule.mode === 'recurring' && schedule.rule) {
+        const next = nextRecurringDate(schedule, base);
+        if (next) time = next.getTime();
+      } else {
+        const value = tr.querySelector('.order-due').value;
+        if (value) {
+          const d = new Date(value);
+          if (!Number.isNaN(d.getTime())) time = d.getTime();
+        }
+      }
+      return { tr, time, index };
+    });
+    const dated = rows.filter(r => r.time !== Infinity).length;
+    rows.sort((a, b) => (a.time - b.time) || (a.index - b.index));
+    rows.forEach(r => ordersTbody.appendChild(r.tr));
+    refreshIndices(ordersTbody, '.order-index');
+    saveAppState();
+    showStatus('出荷日の早い順に並べ替えました（日付あり ' + dated + '件 / 日付なし ' + (rows.length - dated) + '件は末尾）。');
+  }
+
+  // 開始月の早い順。同じ物品名はまとめて並ぶようにする。
+  function sortMaintenanceByStartMonth() {
+    const rows = [].slice.call(maintenanceTbody.querySelectorAll('tr')).map((tr, index) => {
+      const start = parseMonthValue(tr.querySelector('.maintenance-start').value);
+      return {
+        tr, index,
+        item: tr.querySelector('.maintenance-item').value.trim(),
+        time: start ? start.getTime() : Infinity
+      };
+    });
+    // 物品ごとの最も早い開始月を基準にグループを並べる
+    const groupTime = new Map();
+    rows.forEach(r => {
+      const key = r.item ? 'name:' + r.item : 'index:' + r.index;
+      const current = groupTime.has(key) ? groupTime.get(key) : Infinity;
+      if (r.time < current) groupTime.set(key, r.time);
+    });
+    const keyOf = r => (r.item ? 'name:' + r.item : 'index:' + r.index);
+    const dated = rows.filter(r => r.time !== Infinity).length;
+    rows.sort((a, b) => {
+      const ga = groupTime.get(keyOf(a));
+      const gb = groupTime.get(keyOf(b));
+      return (ga - gb) || (a.time - b.time) || (a.index - b.index);
+    });
+    rows.forEach(r => maintenanceTbody.appendChild(r.tr));
+    refreshIndices(maintenanceTbody, '.maintenance-index');
+    saveAppState();
+    showStatus('開始月の早い順に並べ替えました（開始月あり ' + dated + '件 / なし ' + (rows.length - dated) + '件は末尾）。');
   }
 
   /* ===== メンテナンスタスク（月次・繰り返し） ===== */
@@ -1547,8 +1685,10 @@
       printPaper: document.getElementById('printPaper').value,
       printMargin: document.getElementById('printMargin').value,
       printCellWidth: document.getElementById('printCellWidth').value,
-      printCellHeight: document.getElementById('printCellHeight').value,
-      printFontSize: document.getElementById('printFontSize').value,
+      printHeadHeight: document.getElementById('printHeadHeight').value,
+      printHeadFontSize: document.getElementById('printHeadFontSize').value,
+      printBodyHeight: document.getElementById('printBodyHeight').value,
+      printBodyFontSize: document.getElementById('printBodyFontSize').value,
       printLeftCol: document.getElementById('printLeftCol').value,
       printColorMode: document.getElementById('printColorMode').value,
       printWrapDays: document.getElementById('printWrapDays').value,
@@ -1565,6 +1705,7 @@
       maintenanceTasks: collectMaintenanceTasksForState()
     };
     persistSessionCache();
+    updatePrintFit(); // 行数が変わると縦の収まりも変わるため
   }
 
   function loadAppState() {
@@ -1603,11 +1744,15 @@
 
     applySelect('printPaper', s.printPaper, 'a4-landscape');
     applyValue('printMargin', s.printMargin, '10');
-    // 旧版の設定キー（printCellSize / printRowLines）も引き継ぐ
+    // 旧版の設定キー（printCellSize / printRowLines / printCellHeight / printFontSize）も引き継ぐ
     applyValue('printCellWidth', isBlank(s.printCellWidth) ? s.printCellSize : s.printCellWidth, '36');
-    const legacyHeight = isBlank(s.printRowLines) ? '' : String(14 + Number(s.printRowLines) * 7);
-    applyValue('printCellHeight', isBlank(s.printCellHeight) ? legacyHeight : s.printCellHeight, '28');
-    applyValue('printFontSize', s.printFontSize, '10');
+    const legacyRowHeight = isBlank(s.printRowLines) ? '' : String(14 + Number(s.printRowLines) * 7);
+    const legacyHeight = isBlank(s.printCellHeight) ? legacyRowHeight : s.printCellHeight;
+    // 旧版は見出し・本文が共通設定だったので、そのまま両方に適用する
+    applyValue('printHeadHeight', isBlank(s.printHeadHeight) ? legacyHeight : s.printHeadHeight, '24');
+    applyValue('printBodyHeight', isBlank(s.printBodyHeight) ? legacyHeight : s.printBodyHeight, '28');
+    applyValue('printHeadFontSize', isBlank(s.printHeadFontSize) ? s.printFontSize : s.printHeadFontSize, '9');
+    applyValue('printBodyFontSize', isBlank(s.printBodyFontSize) ? s.printFontSize : s.printBodyFontSize, '10');
     applyValue('printLeftCol', s.printLeftCol, '34');
     applySelect('printColorMode', s.printColorMode, 'color');
     applySelect('printWrapDays', s.printWrapDays, 'none');
@@ -1787,6 +1932,7 @@
   });
 
   document.getElementById('addOrder').addEventListener('click', () => { addOrderRow(); saveAppState(); });
+  document.getElementById('sortOrders').addEventListener('click', sortOrdersByDueDate);
   document.getElementById('clearOrders').addEventListener('click', () => {
     if (!window.confirm('登録済みの注文をすべて削除します。本当にいいですか？')) return;
     ordersTbody.innerHTML = '';
@@ -1799,6 +1945,7 @@
     addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
     saveAppState();
   });
+  document.getElementById('sortMaintenanceTasks').addEventListener('click', sortMaintenanceByStartMonth);
   document.getElementById('clearMaintenanceTasks').addEventListener('click', () => {
     if (!window.confirm('メンテナンスタスクをすべて削除します。本当にいいですか？')) return;
     maintenanceTbody.innerHTML = '';
@@ -1850,7 +1997,7 @@
   });
   document.getElementById('skipWeekend').addEventListener('change', saveAppState);
 
-  ['printCellWidth', 'printCellHeight', 'printFontSize', 'printLeftCol', 'printMargin'].forEach(id => {
+  ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'printLeftCol', 'printMargin'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => { applyPrintSettings(); saveAppState(); });
   });
   ['printPaper', 'printColorMode', 'printWrapDays', 'printWrapMonths'].forEach(id => {
@@ -1858,6 +2005,7 @@
   });
   document.getElementById('printPreview').addEventListener('change', () => { applyPrintSettings(); saveAppState(); });
   document.getElementById('autoFitPrint').addEventListener('click', autoFitPrintWidth);
+  document.getElementById('autoFitPrintHeight').addEventListener('click', autoFitPrintHeight);
   document.getElementById('printPdf').addEventListener('click', () => {
     applyPrintSettings();
     window.print();
