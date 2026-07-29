@@ -76,6 +76,43 @@
     .preset-swatch { width: 100%; height: 30px; padding: 0; border-radius: 6px; border: 1px solid #94a3b8; cursor: pointer; }
     .preset-swatch.is-current { outline: 3px solid #2563eb; outline-offset: 1px; }
 
+    /* 出荷入力（日付チップ） */
+    .ship-entries { display: flex; flex-wrap: wrap; gap: 4px; min-height: 30px; align-items: center; }
+    .ship-empty { color: #94a3b8; font-size: .82rem; }
+    .ship-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #cbd5e1; border-radius: 999px; padding: 2px 4px 2px 8px; background: #f8fafc; }
+    .ship-chip-date { font-size: .78rem; font-weight: 700; white-space: nowrap; }
+    .ship-chip-qty { width: 62px; padding: 2px 4px; font-size: .78rem; border-radius: 6px; text-align: right; }
+    .chip-del { width: 20px; height: 20px; padding: 0; line-height: 1; border-radius: 999px; font-size: 12px; }
+    .ship-cell-actions { display: flex; flex-direction: column; gap: 4px; }
+    .ship-cell-actions button { padding: 4px 6px; font-size: 12px; }
+
+    /* 取引先フィルタ */
+    .customer-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .cust-item { display: flex; align-items: center; gap: 6px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 4px 8px; background: #fff; }
+    .cust-item.is-hidden { opacity: .45; }
+    .cust-name { font-size: .86rem; font-weight: 600; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cust-color { width: 34px; min-width: 34px; height: 28px; padding: 2px; }
+    .cust-item .preset-btn { flex: 0 0 28px; width: 28px; height: 28px; }
+    .cust-item input[type=checkbox] { width: auto; }
+
+    /* カレンダー（出荷日まとめて入力） */
+    .cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .cal-head button { width: 40px; flex: 0 0 40px; }
+    .cal-title { flex: 1; text-align: center; font-weight: 700; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+    .cal-dow { text-align: center; font-size: .78rem; font-weight: 700; color: #475569; padding: 2px 0; }
+    .cal-dow.sun { color: #dc2626; }
+    .cal-dow.sat { color: #2563eb; }
+    .cal-day { padding: 8px 0; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; cursor: pointer; font-size: .9rem; }
+    .cal-day.blank { visibility: hidden; }
+    .cal-day.sun { color: #dc2626; }
+    .cal-day.sat { color: #2563eb; }
+    .cal-day.today { border-color: #2563eb; border-width: 2px; }
+    .cal-day.registered { background: #fef9c3; }
+    .cal-day.selected { background: #2563eb; color: #fff; border-color: #1d4ed8; font-weight: 700; }
+    .cal-note { margin-top: 6px; font-size: .82rem; color: #0f766e; min-height: 1.2em; font-weight: 600; }
+    .cal-legend { margin-top: 4px; font-size: .78rem; color: #64748b; }
+
     /* 印刷設定 */
     .val { font-weight: 400; color: #2563eb; font-size: .8rem; }
     .fit-note { margin-top: 8px; font-size: .85rem; font-weight: 600; }
@@ -132,6 +169,7 @@
       .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
       #stepsTable, #ordersTable { min-width: 860px; }
       #maintenanceTable { min-width: 1040px; }
+      #shipTable { min-width: 900px; }
       .matrix th, .matrix td { min-width: 52px; font-size: .78rem; padding: 4px 3px; }
       .left-col { min-width: 120px; }
       .qty-col { min-width: 60px; }
@@ -153,27 +191,43 @@
         <select id="displayMode">
           <option value="daily" selected>日次（工程逆算）</option>
           <option value="monthly">月次（メンテナンス）</option>
+          <option value="shipping">出荷（数量集計）</option>
         </select>
       </div>
-      <div class="daily-only">
+      <div data-modes="daily">
         <label for="startDate">表示開始日</label>
         <input type="date" id="startDate">
       </div>
-      <div class="daily-only">
+      <div data-modes="daily">
         <label for="horizonDays">横に表示する営業日数</label>
         <input type="number" id="horizonDays" min="5" max="90" value="25">
       </div>
-      <div class="monthly-only">
+      <div data-modes="monthly">
         <label for="monthlyStartMonth">開始月</label>
         <input type="month" id="monthlyStartMonth">
       </div>
-      <div class="monthly-only">
+      <div data-modes="monthly">
         <label for="horizonMonths">表示月数</label>
         <input type="number" id="horizonMonths" min="1" max="120" value="24">
       </div>
-      <label class="inline daily-only"><input type="checkbox" id="skipWeekend" checked> 土日を除外</label>
+      <div data-modes="shipping">
+        <label for="shipStart">期間 開始日</label>
+        <input type="date" id="shipStart">
+      </div>
+      <div data-modes="shipping">
+        <label for="shipEnd">期間 終了日</label>
+        <input type="date" id="shipEnd">
+      </div>
+      <label class="inline" data-modes="daily"><input type="checkbox" id="skipWeekend" checked> 土日を除外</label>
+      <label class="inline" data-modes="shipping"><input type="checkbox" id="shipSkipWeekend"> 土日・追加休日を除いて表示</label>
     </div>
-    <div class="daily-only">
+    <div class="row" data-modes="shipping" style="margin-top:6px;">
+      <button id="shipRangeThisMonth" class="secondary" type="button">今月</button>
+      <button id="shipRangeNextMonth" class="secondary" type="button">翌月</button>
+      <button id="shipRange30" class="secondary" type="button">今日から30日</button>
+      <button id="shipRangeAll" class="secondary" type="button">登録データ全体</button>
+    </div>
+    <div data-modes="daily shipping">
       <label for="holidayList">追加休日（改行区切り / 例: 2026-02-11）</label>
       <textarea id="holidayList"></textarea>
       <div class="row" style="margin-top:6px;">
@@ -186,7 +240,7 @@
     </div>
   </section>
 
-  <section class="card" id="patternSection">
+  <section class="card" id="patternSection" data-modes="daily">
     <h2>2) 作業手順登録（工程色つき）</h2>
     <div class="row">
       <div>
@@ -212,7 +266,7 @@
     <p class="hint">「塗り方」で外枠のみの着色、「枠内表示」で工程セルに数量を表示できます。色は🎨のプリセットから選ぶと揃えやすくなります。</p>
   </section>
 
-  <section class="card" id="ordersSection">
+  <section class="card" id="ordersSection" data-modes="daily">
     <h2>3) 注文登録（複数件）</h2>
     <div class="scroll"><table id="ordersTable">
       <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th>品名</th><th style="width:110px;">数量</th><th style="width:150px;">出荷日</th><th style="width:110px;">設定</th><th style="width:160px;">作業パターン</th><th style="width:56px;">削除</th></tr></thead>
@@ -226,7 +280,7 @@
     <p class="hint">品名・数量・出荷日はすべて空欄のままでも出力できます（空行・記入欄として使えます）。「設定」から繰り返し（毎週／第n週／毎月）も指定できます。並べ替えは出荷日の早い順で、繰り返し行は次回予定日、日付なしの行は最後にまとめます。</p>
   </section>
 
-  <section class="card hidden" id="maintenanceSection">
+  <section class="card hidden" id="maintenanceSection" data-modes="monthly">
     <h2>3B) メンテナンスタスク登録（月次）</h2>
     <div class="scroll"><table id="maintenanceTable">
       <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th>物品名</th><th style="width:100px;">数量</th><th>タスク</th><th style="width:140px;">開始月</th><th style="width:110px;">周期(月)</th><th style="width:132px;">色</th><th style="width:104px;">塗り方</th><th style="width:140px;">枠内表示</th><th style="width:56px;">削除</th></tr></thead>
@@ -238,6 +292,35 @@
       <button id="clearMaintenanceTasks" class="danger">タスクをクリア</button>
     </div>
     <p class="hint">同じ物品名のタスクは1行にまとめて表示されます。物品名・数量・開始月が空欄の行はそのまま空行として出力されます。</p>
+  </section>
+
+  <section class="card hidden" id="shipSection" data-modes="shipping">
+    <h2>3C) 出荷入力</h2>
+    <div class="scroll"><table id="shipTable">
+      <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th style="width:180px;">取引先</th><th style="width:180px;">品名</th><th>出荷日 ＆ 数量</th><th style="width:120px;">出荷日追加</th><th style="width:56px;">削除</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="row" style="margin-top:8px;">
+      <button id="addShip" class="secondary">行を追加</button>
+      <button id="sortShip" class="secondary">出荷日順に並べ替え</button>
+      <button id="clearShip" class="danger">出荷データをクリア</button>
+    </div>
+    <p class="hint">「＋出荷日」でカレンダーが開きます。日付をポチポチ選んで数量を入れ「選択した日を追加」で一括登録でき、カレンダーは開いたままなので数量を変えて続けて登録できます。登録済みの行に後から追加するのも同じ操作です。「複製」は取引先と品名を引き継いだ行を下に作ります。取引先・品名の入力欄は入力済みの値から候補を選べます。</p>
+    <h2 style="margin-top:14px;">取引先の表示・色</h2>
+    <div class="row">
+      <button id="showAllCustomers" class="secondary" type="button">すべて表示</button>
+      <button id="hideAllCustomers" class="secondary" type="button">すべて非表示</button>
+      <div>
+        <label for="shipCellLabel">セルの表示内容</label>
+        <select id="shipCellLabel">
+          <option value="qty" selected>数量</option>
+          <option value="name">取引先</option>
+          <option value="both">取引先+数量</option>
+          <option value="none">色のみ</option>
+        </select>
+      </div>
+    </div>
+    <div class="customer-filter" id="customerFilter"></div>
   </section>
 
   <section class="card">
@@ -298,8 +381,8 @@
           <option value="mono">白黒</option>
         </select>
       </div>
-      <div class="daily-only">
-        <label for="printWrapDays">出力折返し（日次）</label>
+      <div data-modes="daily shipping">
+        <label for="printWrapDays">出力折返し（日単位）</label>
         <select id="printWrapDays">
           <option value="none" selected>折返しなし</option>
           <option value="10">10日ごとに段分け</option>
@@ -308,8 +391,8 @@
           <option value="20">20日ごとに段分け</option>
         </select>
       </div>
-      <div class="monthly-only">
-        <label for="printWrapMonths">出力折返し（月次）</label>
+      <div data-modes="monthly">
+        <label for="printWrapMonths">出力折返し（月単位）</label>
         <select id="printWrapMonths">
           <option value="none">折返しなし</option>
           <option value="6">6ヶ月ごとに段分け</option>
@@ -332,6 +415,34 @@
     <h2>4) 出力（Excel風一覧）</h2>
     <div id="result" class="scroll">まだ生成していません。</div>
   </section>
+</div>
+
+<datalist id="customerList"></datalist>
+<datalist id="productList"></datalist>
+
+<div id="shipDateModal" class="modal-backdrop" aria-hidden="true">
+  <div class="modal-card">
+    <h3 class="modal-title" id="shipDateTitle">出荷日をまとめて追加</h3>
+    <div class="cal-head">
+      <button type="button" class="secondary" id="calPrev">‹</button>
+      <div class="cal-title" id="calTitle"></div>
+      <button type="button" class="secondary" id="calNext">›</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-legend">黄色 = 登録済み ／ 青 = 選択中（もう一度押すと解除）</div>
+    <div class="row" style="margin-top:8px;">
+      <div>
+        <label for="calQty">数量（選択した日にまとめて設定）</label>
+        <input id="calQty" inputmode="decimal" placeholder="例: 100">
+      </div>
+    </div>
+    <div class="cal-note" id="calNote"></div>
+    <div class="modal-actions">
+      <button id="calApply" class="primary" type="button">選択した日を追加</button>
+      <button id="calClear" class="secondary" type="button">選択解除</button>
+      <button id="calClose" class="secondary" type="button">閉じる</button>
+    </div>
+  </div>
 </div>
 
 <div id="colorPresetPopover" class="preset-popover" aria-hidden="true">
@@ -390,13 +501,16 @@
       settings: {},
       steps: [],
       orders: [],
-      maintenanceTasks: []
+      maintenanceTasks: [],
+      shipments: [],
+      customers: {}
     },
     backups: {}
   };
   const stepsTbody = document.querySelector('#stepsTable tbody');
   const ordersTbody = document.querySelector('#ordersTable tbody');
   const maintenanceTbody = document.querySelector('#maintenanceTable tbody');
+  const shipTbody = document.querySelector('#shipTable tbody');
   const resultEl = document.getElementById('result');
   const statusEl = document.getElementById('status');
   const scheduleModal = document.getElementById('scheduleModal');
@@ -560,6 +674,39 @@
     };
   }
 
+  function normalizeShipEntry(raw) {
+    const e = raw && typeof raw === 'object' ? raw : {};
+    return {
+      date: e.date != null ? String(e.date) : '',
+      qty: e.qty != null ? String(e.qty) : ''
+    };
+  }
+
+  function normalizeShipment(raw) {
+    const s = raw && typeof raw === 'object' ? raw : {};
+    return {
+      customer: s.customer != null ? String(s.customer) : '',
+      product: s.product != null ? String(s.product) : '',
+      entries: Array.isArray(s.entries) ? s.entries.map(normalizeShipEntry).filter(e => e.date) : []
+    };
+  }
+
+  function normalizeCustomerStyle(raw) {
+    const c = raw && typeof raw === 'object' ? raw : {};
+    return {
+      color: safeColor(c.color),
+      fill: normalizeFill(c.fill),
+      visible: c.visible !== false
+    };
+  }
+
+  function normalizeCustomerMap(raw) {
+    const out = {};
+    const src = raw && typeof raw === 'object' ? raw : {};
+    Object.keys(src).forEach(name => { out[name] = normalizeCustomerStyle(src[name]); });
+    return out;
+  }
+
   function normalizeOrder(raw) {
     const order = raw && typeof raw === 'object' ? raw : {};
     return {
@@ -621,14 +768,17 @@
   }
 
   function columnsPerPrintRow(cfg) {
-    if (getDisplayMode() === 'monthly') {
+    const mode = getDisplayMode();
+    if (mode === 'monthly') {
       const months = clampNum(document.getElementById('horizonMonths').value, 1, 400, 24);
       return {
         count: cfg.wrapMonths > 0 ? Math.min(cfg.wrapMonths, months) : months,
         unit: 'ヶ月'
       };
     }
-    const days = clampNum(document.getElementById('horizonDays').value, 1, 400, 25);
+    const days = mode === 'shipping'
+      ? Math.max(1, countShippingDays())
+      : clampNum(document.getElementById('horizonDays').value, 1, 400, 25);
     return {
       count: cfg.wrapDays > 0 ? Math.min(cfg.wrapDays, days) : days,
       unit: '日'
@@ -655,9 +805,13 @@
     };
   }
 
-  // 出力される行数（月次は同じ物品名をまとめた後の行数）
+  // 出力される行数（月次・出荷はまとめた後の行数）
   function countOutputRows() {
-    if (getDisplayMode() !== 'monthly') return ordersTbody.querySelectorAll('tr').length;
+    const mode = getDisplayMode();
+    if (mode === 'daily') return ordersTbody.querySelectorAll('tr').length;
+    if (mode === 'shipping') {
+      return Math.max(1, buildShippingGroups(collectShipmentsForState(), loadCustomers()).length);
+    }
     const seen = new Set();
     let count = 0;
     collectMaintenanceTasksForState().forEach((task, index) => {
@@ -668,13 +822,16 @@
   }
 
   function measurePrintHeight(cfg) {
-    const isMonthly = getDisplayMode() === 'monthly';
+    const mode = getDisplayMode();
+    const isMonthly = mode === 'monthly';
     const total = isMonthly
       ? clampNum(document.getElementById('horizonMonths').value, 1, 400, 24)
-      : clampNum(document.getElementById('horizonDays').value, 1, 400, 25);
+      : mode === 'shipping'
+        ? Math.max(1, countShippingDays())
+        : clampNum(document.getElementById('horizonDays').value, 1, 400, 25);
     const perRow = columnsPerPrintRow(cfg).count;
     const stacks = Math.max(1, Math.ceil(total / Math.max(1, perRow)));
-    const headRows = isMonthly ? 1 : 2;
+    const headRows = isMonthly ? 1 : 2; // 日次・出荷は日付行と曜日行の2行
     const bodyRows = Math.max(1, countOutputRows());
     const usedPx = stacks * (headRows * cfg.headHeight + bodyRows * cfg.bodyHeight + TABLE_BORDER_PX) + STACK_GAP_PX * (stacks - 1);
     return {
@@ -1281,19 +1438,389 @@
     return rows;
   }
 
+  /* ===== 出荷入力（取引先・品名・出荷日＋数量） ===== */
+  function getShipEntries(tr) {
+    try {
+      const parsed = JSON.parse(tr.dataset.entries || '[]');
+      return Array.isArray(parsed) ? parsed.map(normalizeShipEntry).filter(e => e.date) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function setShipEntries(tr, entries) {
+    const clean = (Array.isArray(entries) ? entries : []).map(normalizeShipEntry).filter(e => e.date);
+    clean.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    tr.dataset.entries = JSON.stringify(clean);
+    renderShipEntries(tr);
+  }
+
+  function shortDateLabel(iso) {
+    const parts = String(iso || '').split('-');
+    if (parts.length !== 3) return String(iso || '');
+    return Number(parts[1]) + '/' + Number(parts[2]);
+  }
+
+  function renderShipEntries(tr) {
+    const box = tr.querySelector('.ship-entries');
+    const entries = getShipEntries(tr);
+    box.innerHTML = '';
+    if (!entries.length) {
+      const empty = document.createElement('span');
+      empty.className = 'ship-empty';
+      empty.textContent = '出荷日なし（「＋出荷日」から追加）';
+      box.appendChild(empty);
+      return;
+    }
+    entries.forEach((entry, index) => {
+      const chip = document.createElement('span');
+      chip.className = 'ship-chip';
+
+      const label = document.createElement('span');
+      label.className = 'ship-chip-date';
+      label.textContent = shortDateLabel(entry.date);
+      label.title = entry.date;
+      chip.appendChild(label);
+
+      const qty = document.createElement('input');
+      qty.className = 'ship-chip-qty';
+      qty.value = entry.qty;
+      qty.placeholder = '数量';
+      qty.inputMode = 'decimal';
+      qty.addEventListener('input', () => {
+        const list = getShipEntries(tr);
+        if (list[index]) {
+          list[index].qty = qty.value;
+          tr.dataset.entries = JSON.stringify(list);
+          saveAppState();
+        }
+      });
+      chip.appendChild(qty);
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'danger chip-del';
+      del.textContent = '×';
+      del.title = entry.date + ' を削除';
+      del.addEventListener('click', () => {
+        const list = getShipEntries(tr);
+        list.splice(index, 1);
+        setShipEntries(tr, list);
+        saveAppState();
+      });
+      chip.appendChild(del);
+
+      box.appendChild(chip);
+    });
+  }
+
+  function addShipRow(shipment, insertAfter) {
+    const data = normalizeShipment(shipment);
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td class="ship-index"></td>' +
+      reorderCellHtml() +
+      '<td><input class="ship-customer" list="customerList" placeholder="取引先"></td>' +
+      '<td><input class="ship-product" list="productList" placeholder="品名"></td>' +
+      '<td><div class="ship-entries"></div></td>' +
+      '<td><div class="ship-cell-actions">' +
+        '<button type="button" class="secondary ship-add-date">＋出荷日</button>' +
+        '<button type="button" class="secondary ship-copy">複製</button>' +
+      '</div></td>' +
+      '<td><button type="button" class="danger del-ship">×</button></td>';
+
+    tr.querySelector('.ship-customer').value = data.customer;
+    tr.querySelector('.ship-product').value = data.product;
+
+    tr.querySelector('.del-ship').addEventListener('click', () => {
+      tr.remove();
+      refreshIndices(shipTbody, '.ship-index');
+      syncCustomers();
+      saveAppState();
+    });
+    tr.querySelector('.move-up').addEventListener('click', () => moveRow(tr, -1, shipTbody, '.ship-index', saveAppState));
+    tr.querySelector('.move-down').addEventListener('click', () => moveRow(tr, 1, shipTbody, '.ship-index', saveAppState));
+    tr.querySelector('.ship-add-date').addEventListener('click', () => openShipDateModal(tr));
+    tr.querySelector('.ship-copy').addEventListener('click', () => {
+      // 取引先と品名を引き継いだ行を直下に作る（出荷日は空）
+      addShipRow({ customer: tr.querySelector('.ship-customer').value, product: tr.querySelector('.ship-product').value }, tr);
+      saveAppState();
+      showStatus('取引先と品名を引き継いだ行を追加しました。');
+    });
+    tr.querySelector('.ship-customer').addEventListener('input', saveAppState);
+    tr.querySelector('.ship-product').addEventListener('input', saveAppState);
+    // 入力途中の文字が取引先として登録されないよう、確定時にだけ同期する
+    tr.querySelector('.ship-customer').addEventListener('change', () => { syncCustomers(); saveAppState(); });
+    tr.querySelector('.ship-product').addEventListener('change', () => { refreshShipDatalists(); saveAppState(); });
+
+    if (insertAfter && insertAfter.parentNode === shipTbody) shipTbody.insertBefore(tr, insertAfter.nextSibling);
+    else shipTbody.appendChild(tr);
+
+    setShipEntries(tr, data.entries);
+    refreshIndices(shipTbody, '.ship-index');
+    return tr;
+  }
+
+  function collectShipmentsForState() {
+    return [].slice.call(shipTbody.querySelectorAll('tr')).map(tr => ({
+      customer: tr.querySelector('.ship-customer').value.trim(),
+      product: tr.querySelector('.ship-product').value.trim(),
+      entries: getShipEntries(tr)
+    }));
+  }
+
+  function refreshShipDatalists() {
+    const shipments = collectShipmentsForState();
+    const fill = (id, values) => {
+      const list = document.getElementById(id);
+      list.innerHTML = '';
+      values.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v;
+        list.appendChild(opt);
+      });
+    };
+    const uniq = key => {
+      const out = [];
+      shipments.forEach(s => { if (s[key] && out.indexOf(s[key]) < 0) out.push(s[key]); });
+      return out.sort();
+    };
+    fill('customerList', uniq('customer'));
+    fill('productList', uniq('product'));
+  }
+
+  /* ===== 取引先（色・表示切替） ===== */
+  function loadCustomers() {
+    if (!appData.state || typeof appData.state.customers !== 'object' || !appData.state.customers) {
+      if (appData.state) appData.state.customers = {};
+    }
+    return (appData.state && appData.state.customers) || {};
+  }
+
+  // 出荷データに登場する取引先だけを登録し、未設定の取引先には色を自動割り当てする
+  function syncCustomers() {
+    const known = loadCustomers();
+    const names = [];
+    collectShipmentsForState().forEach(s => {
+      if (s.customer && names.indexOf(s.customer) < 0) names.push(s.customer);
+    });
+    const next = {};
+    names.forEach((name, index) => {
+      next[name] = known[name]
+        ? normalizeCustomerStyle(known[name])
+        : { color: COLOR_PRESETS[index % COLOR_PRESETS.length].color, fill: 'solid', visible: true };
+    });
+    if (appData.state) appData.state.customers = next;
+    renderCustomerFilter(names, next);
+    refreshShipDatalists();
+    return next;
+  }
+
+  function renderCustomerFilter(names, map) {
+    const box = document.getElementById('customerFilter');
+    box.innerHTML = '';
+    if (!names.length) {
+      const note = document.createElement('span');
+      note.className = 'ship-empty';
+      note.textContent = '取引先を入力すると、ここに表示・色の設定が並びます。';
+      box.appendChild(note);
+      return;
+    }
+    names.forEach(name => {
+      const style = map[name];
+      const item = document.createElement('div');
+      item.className = 'cust-item' + (style.visible ? '' : ' is-hidden');
+
+      const label = document.createElement('label');
+      label.className = 'inline';
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.checked = style.visible;
+      check.addEventListener('change', () => {
+        loadCustomers()[name].visible = check.checked;
+        item.classList.toggle('is-hidden', !check.checked);
+        persistSessionCache();
+      });
+      const text = document.createElement('span');
+      text.className = 'cust-name';
+      text.textContent = name;
+      text.title = name;
+      label.appendChild(check);
+      label.appendChild(text);
+      item.appendChild(label);
+
+      const color = document.createElement('input');
+      color.type = 'color';
+      color.className = 'cust-color';
+      color.value = style.color;
+      const applyColor = () => {
+        loadCustomers()[name].color = color.value;
+        color.style.background = color.value;
+        color.style.borderColor = color.value;
+        persistSessionCache();
+      };
+      color.addEventListener('input', applyColor);
+      color.addEventListener('change', applyColor);
+      applyColor();
+      item.appendChild(color);
+
+      const fill = document.createElement('select');
+      fill.innerHTML = '<option value="solid">塗り</option><option value="outline">枠</option>';
+      fill.value = style.fill;
+      fill.style.width = 'auto';
+      fill.style.padding = '4px 6px';
+      fill.style.fontSize = '12px';
+      fill.addEventListener('change', () => {
+        loadCustomers()[name].fill = fill.value;
+        persistSessionCache();
+      });
+      item.appendChild(fill);
+
+      const preset = document.createElement('button');
+      preset.type = 'button';
+      preset.className = 'secondary preset-btn';
+      preset.textContent = '🎨';
+      preset.title = '色プリセットから選ぶ';
+      preset.addEventListener('click', e => {
+        e.stopPropagation();
+        openColorPresets(e.currentTarget, color, null, applyColor);
+      });
+      item.appendChild(preset);
+
+      box.appendChild(item);
+    });
+  }
+
+  function setAllCustomersVisible(visible) {
+    const map = loadCustomers();
+    Object.keys(map).forEach(name => { map[name].visible = visible; });
+    syncCustomers();
+    persistSessionCache();
+    showStatus(visible ? 'すべての取引先を表示にしました。' : 'すべての取引先を非表示にしました。');
+  }
+
+  /* ===== 出荷日カレンダー ===== */
+  const shipDateModal = document.getElementById('shipDateModal');
+  let calendarRow = null;
+  let calendarMonth = null;
+  let calendarSelection = [];
+
+  function openShipDateModal(tr) {
+    calendarRow = tr;
+    calendarSelection = [];
+    const entries = getShipEntries(tr);
+    const base = entries.length ? parseMonthValue(entries[entries.length - 1].date.slice(0, 7)) : null;
+    calendarMonth = base || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    const product = tr.querySelector('.ship-product').value.trim();
+    const customer = tr.querySelector('.ship-customer').value.trim();
+    document.getElementById('shipDateTitle').textContent =
+      '出荷日をまとめて追加' + (product || customer ? '： ' + [customer, product].filter(Boolean).join(' / ') : '');
+    document.getElementById('calNote').textContent = '';
+    renderCalendar();
+    shipDateModal.classList.add('open');
+    shipDateModal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeShipDateModal() {
+    shipDateModal.classList.remove('open');
+    shipDateModal.setAttribute('aria-hidden', 'true');
+    calendarRow = null;
+    calendarSelection = [];
+  }
+
+  function renderCalendar() {
+    const grid = document.getElementById('calGrid');
+    grid.innerHTML = '';
+    if (!calendarMonth) return;
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    document.getElementById('calTitle').textContent = year + '年' + (month + 1) + '月';
+
+    ['日', '月', '火', '水', '木', '金', '土'].forEach((dow, i) => {
+      const cell = document.createElement('div');
+      cell.className = 'cal-dow' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '');
+      cell.textContent = dow;
+      grid.appendChild(cell);
+    });
+
+    const registered = new Set(calendarRow ? getShipEntries(calendarRow).map(e => e.date) : []);
+    const todayISO = toISO(new Date());
+    const first = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    for (let i = 0; i < first.getDay(); i++) {
+      const blank = document.createElement('div');
+      blank.className = 'cal-day blank';
+      grid.appendChild(blank);
+    }
+    for (let day = 1; day <= lastDay; day++) {
+      const date = new Date(year, month, day);
+      const iso = toISO(date);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cal-day' + (date.getDay() === 0 ? ' sun' : date.getDay() === 6 ? ' sat' : '') +
+        (registered.has(iso) ? ' registered' : '') +
+        (calendarSelection.indexOf(iso) >= 0 ? ' selected' : '') +
+        (iso === todayISO ? ' today' : '');
+      btn.textContent = String(day);
+      btn.title = iso + (registered.has(iso) ? '（登録済み）' : '');
+      btn.addEventListener('click', () => {
+        const pos = calendarSelection.indexOf(iso);
+        if (pos >= 0) calendarSelection.splice(pos, 1);
+        else calendarSelection.push(iso);
+        renderCalendar();
+        updateCalendarNote();
+      });
+      grid.appendChild(btn);
+    }
+    updateCalendarNote();
+  }
+
+  function updateCalendarNote() {
+    const note = document.getElementById('calNote');
+    if (!calendarSelection.length) {
+      note.textContent = '日付を押して選択してください（複数可）。';
+      return;
+    }
+    const sorted = calendarSelection.slice().sort();
+    note.textContent = sorted.length + '日を選択中: ' + sorted.map(shortDateLabel).join(', ');
+  }
+
+  function applyCalendarSelection() {
+    if (!calendarRow) return;
+    if (!calendarSelection.length) {
+      document.getElementById('calNote').textContent = '日付が選択されていません。';
+      return;
+    }
+    const qty = document.getElementById('calQty').value.trim();
+    const entries = getShipEntries(calendarRow);
+    const added = calendarSelection.slice().sort();
+    added.forEach(date => entries.push({ date, qty }));
+    setShipEntries(calendarRow, entries);
+    calendarSelection = [];
+    renderCalendar();
+    syncCustomers();
+    saveAppState();
+    document.getElementById('calNote').textContent =
+      added.length + '日を追加しました（' + added.map(shortDateLabel).join(', ') + '）。続けて選べます。';
+    showStatus('出荷日を ' + added.length + '件追加しました。');
+  }
+
   function getDisplayMode() {
-    return document.getElementById('displayMode').value === 'monthly' ? 'monthly' : 'daily';
+    const value = document.getElementById('displayMode').value;
+    return (value === 'monthly' || value === 'shipping') ? value : 'daily';
   }
 
   function updateDisplayModeUI() {
-    const isMonthly = getDisplayMode() === 'monthly';
-    document.getElementById('patternSection').classList.toggle('hidden', isMonthly);
-    document.getElementById('ordersSection').classList.toggle('hidden', isMonthly);
-    document.getElementById('maintenanceSection').classList.toggle('hidden', !isMonthly);
-    [].slice.call(document.querySelectorAll('.daily-only')).forEach(el => el.classList.toggle('hidden', isMonthly));
-    [].slice.call(document.querySelectorAll('.monthly-only')).forEach(el => el.classList.toggle('hidden', !isMonthly));
-    if (isMonthly && !maintenanceTbody.querySelector('tr')) {
+    const mode = getDisplayMode();
+    [].slice.call(document.querySelectorAll('[data-modes]')).forEach(el => {
+      const modes = String(el.dataset.modes || '').split(/\s+/).filter(Boolean);
+      el.classList.toggle('hidden', modes.indexOf(mode) < 0);
+    });
+    if (mode === 'monthly' && !maintenanceTbody.querySelector('tr')) {
       addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
+    }
+    if (mode === 'shipping') {
+      if (!shipTbody.querySelector('tr')) addShipRow();
+      syncCustomers();
     }
     updatePrintFit();
   }
@@ -1451,6 +1978,205 @@
     resultEl.innerHTML = '';
     resultEl.appendChild(stack);
     showStatus('月次スケジュールを表示: ' + tasks.length + '件 / ' + horizonMonths + 'か月');
+  }
+
+  /* ===== 出荷（数量集計）出力 ===== */
+  function buildShippingDays(startText, endText, skipWeekend, holidaySet) {
+    if (!startText || !endText) throw new Error('期間の開始日と終了日を入力してください。');
+    const start = new Date(startText);
+    const end = new Date(endText);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw new Error('期間の日付が不正です。');
+    if (end < start) throw new Error('終了日は開始日以降にしてください。');
+    const days = [];
+    const cur = new Date(start);
+    let guard = 0;
+    while (cur <= end && guard < 800) {
+      if (!skipWeekend || isWorkingDay(cur, true, holidaySet)) days.push(new Date(cur));
+      cur.setDate(cur.getDate() + 1);
+      guard += 1;
+    }
+    if (!days.length) throw new Error('表示できる日がありません。期間や除外設定を確認してください。');
+    if (days.length > 400) throw new Error('期間が長すぎます（最大400日）。期間を短くしてください。');
+    return days;
+  }
+
+  function countShippingDays() {
+    try {
+      return buildShippingDays(
+        document.getElementById('shipStart').value,
+        document.getElementById('shipEnd').value,
+        document.getElementById('shipSkipWeekend').checked,
+        parseHolidaySet()
+      ).length;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  // 同じ品名を1行にまとめる。取引先が非表示のものは除外する。
+  function buildShippingGroups(shipments, customers) {
+    const groups = [];
+    const map = new Map();
+    shipments.forEach((shipment, index) => {
+      const style = customers[shipment.customer];
+      if (shipment.customer && style && style.visible === false) return;
+      const key = shipment.product ? 'product:' + shipment.product : 'index:' + index;
+      if (!map.has(key)) {
+        const group = { product: shipment.product, customers: [], entries: [] };
+        map.set(key, group);
+        groups.push(group);
+      }
+      const group = map.get(key);
+      if (shipment.customer && group.customers.indexOf(shipment.customer) < 0) group.customers.push(shipment.customer);
+      shipment.entries.forEach(entry => {
+        if (!entry.date) return;
+        group.entries.push({ date: entry.date, qty: entry.qty, customer: shipment.customer });
+      });
+    });
+    return groups;
+  }
+
+  // 数値として扱える場合は合計、そうでなければ「/」区切りで併記する
+  function sumQuantities(list) {
+    const texts = list.map(e => String(e.qty == null ? '' : e.qty).trim());
+    const filled = texts.filter(Boolean);
+    if (!filled.length) return '';
+    const numbers = filled.map(t => Number(t.replace(/,/g, '')));
+    if (numbers.every(n => Number.isFinite(n))) {
+      const total = numbers.reduce((a, b) => a + b, 0);
+      return String(Math.round(total * 1000) / 1000);
+    }
+    return filled.join('/');
+  }
+
+  function buildShippingMatrixTable(daySlice, groups, customers, labelMode) {
+    const sliceSet = new Set(daySlice.map(toISO));
+    const table = document.createElement('table');
+    table.className = 'matrix';
+
+    const thead = document.createElement('thead');
+    const rDate = document.createElement('tr');
+    rDate.innerHTML = '<th class="left-col">品名</th><th class="qty-col">取引先</th><th class="due-col">注文件数</th>';
+    daySlice.forEach(d => {
+      const th = document.createElement('th');
+      th.textContent = dateLabel(d);
+      rDate.appendChild(th);
+    });
+    const rWeek = document.createElement('tr');
+    rWeek.innerHTML = '<th class="left-col">曜日</th><th class="qty-col"></th><th class="due-col"></th>';
+    daySlice.forEach(d => {
+      const th = document.createElement('th');
+      th.textContent = weekdayLabel(d);
+      rWeek.appendChild(th);
+    });
+    thead.appendChild(rDate);
+    thead.appendChild(rWeek);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    groups.forEach(group => {
+      const tr = document.createElement('tr');
+
+      const nameCell = document.createElement('td');
+      nameCell.className = 'left-col';
+      nameCell.textContent = group.product || '';
+      tr.appendChild(nameCell);
+
+      const custCell = document.createElement('td');
+      custCell.className = 'qty-col';
+      custCell.textContent = group.customers.join(' / ');
+      custCell.title = group.customers.join('\n');
+      tr.appendChild(custCell);
+
+      const countCell = document.createElement('td');
+      countCell.className = 'due-col';
+      const inRange = group.entries.filter(e => sliceSet.has(e.date));
+      countCell.textContent = inRange.length ? inRange.length + '件' : '';
+      countCell.title = '表示期間内 ' + inRange.length + '件 / 登録全体 ' + group.entries.length + '件';
+      tr.appendChild(countCell);
+
+      daySlice.forEach(day => {
+        const iso = toISO(day);
+        const td = document.createElement('td');
+        const hits = group.entries.filter(e => e.date === iso);
+        if (hits.length) {
+          const customerName = hits[0].customer;
+          const style = customers[customerName] || { color: '#60a5fa', fill: 'solid' };
+          const total = sumQuantities(hits);
+          decorateCell(td, {
+            name: hits.map(h => h.customer).filter(Boolean).join('/') || '',
+            color: style.color,
+            fill: style.fill,
+            label: labelMode
+          }, total, hits.length > 1 ? hits.length + '件' : '');
+          if (hits.length > 1) {
+            td.title = iso + '\n' + hits.map(h => (h.customer || '取引先なし') + ' : ' + (h.qty || '-')).join('\n') +
+              '\n合計 ' + total;
+          } else {
+            td.title = iso + ' / ' + (customerName || '取引先なし') + ' / 数量 ' + (hits[0].qty || '-');
+          }
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    return table;
+  }
+
+  function generateShipping() {
+    const holidaySet = parseHolidaySet();
+    const days = buildShippingDays(
+      document.getElementById('shipStart').value,
+      document.getElementById('shipEnd').value,
+      document.getElementById('shipSkipWeekend').checked,
+      holidaySet
+    );
+    const shipments = collectShipmentsForState();
+    if (!shipments.length) throw new Error('出荷データを1行以上追加してください。');
+    const customers = syncCustomers();
+    const groups = buildShippingGroups(shipments, customers);
+    if (!groups.length) throw new Error('表示できるデータがありません。取引先の表示設定を確認してください。');
+
+    const labelMode = document.getElementById('shipCellLabel').value;
+    const wrapDays = Number(document.getElementById('printWrapDays').value) || 0;
+    const dayChunks = chunkList(days, wrapDays);
+
+    const stack = document.createElement('div');
+    stack.className = 'matrix-stack';
+    dayChunks.forEach(slice => stack.appendChild(buildShippingMatrixTable(slice, groups, customers, labelMode)));
+    resultEl.innerHTML = '';
+    resultEl.appendChild(stack);
+
+    const sliceSet = new Set(days.map(toISO));
+    let inRange = 0;
+    let outOfRange = 0;
+    groups.forEach(g => g.entries.forEach(e => { if (sliceSet.has(e.date)) inRange += 1; else outOfRange += 1; }));
+    const hiddenCount = Object.keys(customers).filter(name => customers[name].visible === false).length;
+    showStatus('出荷一覧を表示: ' + groups.length + '品目 / ' + days.length + '日 / 期間内 ' + inRange + '件' +
+      (outOfRange ? '（期間外 ' + outOfRange + '件は非表示）' : '') +
+      (hiddenCount ? ' ／ 非表示の取引先 ' + hiddenCount + '件' : ''));
+  }
+
+  function sortShipmentsByDate() {
+    const rows = [].slice.call(shipTbody.querySelectorAll('tr')).map((tr, index) => {
+      const entries = getShipEntries(tr);
+      return { tr, index, time: entries.length ? new Date(entries[0].date).getTime() : Infinity };
+    });
+    const dated = rows.filter(r => Number.isFinite(r.time)).length;
+    rows.sort((a, b) => (a.time - b.time) || (a.index - b.index));
+    rows.forEach(r => shipTbody.appendChild(r.tr));
+    refreshIndices(shipTbody, '.ship-index');
+    saveAppState();
+    showStatus('最初の出荷日が早い順に並べ替えました（出荷日あり ' + dated + '行 / なし ' + (rows.length - dated) + '行は末尾）。');
+  }
+
+  function setShipRange(start, end) {
+    document.getElementById('shipStart').value = toISO(start);
+    document.getElementById('shipEnd').value = toISO(end);
+    saveAppState();
+    updatePrintFit();
   }
 
   /* ===== 日次出力 ===== */
@@ -1662,8 +2388,13 @@
   }
 
   function generate() {
-    if (getDisplayMode() === 'monthly') {
+    const mode = getDisplayMode();
+    if (mode === 'monthly') {
       generateMonthly();
+      return;
+    }
+    if (mode === 'shipping') {
+      generateShipping();
       return;
     }
 
@@ -1719,7 +2450,11 @@
       printColorMode: document.getElementById('printColorMode').value,
       printWrapDays: document.getElementById('printWrapDays').value,
       printWrapMonths: document.getElementById('printWrapMonths').value,
-      printPreview: document.getElementById('printPreview').checked
+      printPreview: document.getElementById('printPreview').checked,
+      shipStart: document.getElementById('shipStart').value,
+      shipEnd: document.getElementById('shipEnd').value,
+      shipSkipWeekend: document.getElementById('shipSkipWeekend').checked,
+      shipCellLabel: document.getElementById('shipCellLabel').value
     };
   }
 
@@ -1728,7 +2463,9 @@
       settings: getSettingsState(),
       steps: collectStepsSafe(),
       orders: collectOrdersForState(),
-      maintenanceTasks: collectMaintenanceTasksForState()
+      maintenanceTasks: collectMaintenanceTasksForState(),
+      shipments: collectShipmentsForState(),
+      customers: loadCustomers()
     };
     persistSessionCache();
     updatePrintFit(); // 行数が変わると縦の収まりも変わるため
@@ -1764,6 +2501,11 @@
     applyValue('horizonDays', s.horizonDays, '25');
     applySelect('displayMode', s.displayMode, 'daily');
     applyValue('monthlyStartMonth', s.monthlyStartMonth, monthValue(now));
+    const defaultEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
+    applyValue('shipStart', s.shipStart, toISO(now));
+    applyValue('shipEnd', s.shipEnd, toISO(defaultEnd));
+    document.getElementById('shipSkipWeekend').checked = s.shipSkipWeekend === true;
+    applySelect('shipCellLabel', s.shipCellLabel, 'qty');
     applyValue('horizonMonths', s.horizonMonths, '24');
     document.getElementById('skipWeekend').checked = s.skipWeekend !== false;
     document.getElementById('holidayList').value = s.holidayList || '';
@@ -1800,6 +2542,11 @@
     if (Array.isArray(state.maintenanceTasks) && state.maintenanceTasks.length) {
       state.maintenanceTasks.forEach(addMaintenanceTaskRow);
     }
+    shipTbody.innerHTML = '';
+    if (Array.isArray(state.shipments) && state.shipments.length) {
+      state.shipments.forEach(shipment => addShipRow(shipment));
+    }
+    syncCustomers();
     updateDisplayModeUI();
   }
 
@@ -1847,7 +2594,9 @@
         settings: rawState.settings && typeof rawState.settings === 'object' ? rawState.settings : {},
         steps: Array.isArray(rawState.steps) ? rawState.steps.map(normalizeStep) : [],
         orders: Array.isArray(rawState.orders) ? rawState.orders.map(normalizeOrder) : [],
-        maintenanceTasks: Array.isArray(rawState.maintenanceTasks) ? rawState.maintenanceTasks.map(normalizeMaintenanceTask) : []
+        maintenanceTasks: Array.isArray(rawState.maintenanceTasks) ? rawState.maintenanceTasks.map(normalizeMaintenanceTask) : [],
+        shipments: Array.isArray(rawState.shipments) ? rawState.shipments.map(normalizeShipment) : [],
+        customers: normalizeCustomerMap(rawState.customers)
       },
       backups: safe.backups && typeof safe.backups === 'object' ? safe.backups : {}
     };
@@ -1899,6 +2648,8 @@
         applyPrintSettings();
         if (!ordersTbody.querySelector('tr')) addOrderRow({ patternName: selectedName || '標準' });
         if (!maintenanceTbody.querySelector('tr')) addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
+        if (!shipTbody.querySelector('tr')) addShipRow();
+        syncCustomers();
         updateDisplayModeUI();
         saveAppState();
         showStatus(isLegacy
@@ -1973,6 +2724,62 @@
     saveAppState();
   });
   document.getElementById('sortMaintenanceTasks').addEventListener('click', sortMaintenanceByStartMonth);
+
+  document.getElementById('addShip').addEventListener('click', () => { addShipRow(); saveAppState(); });
+  document.getElementById('sortShip').addEventListener('click', sortShipmentsByDate);
+  document.getElementById('clearShip').addEventListener('click', () => {
+    if (!window.confirm('出荷データをすべて削除します。本当にいいですか？')) return;
+    shipTbody.innerHTML = '';
+    addShipRow();
+    syncCustomers();
+    showStatus('出荷データをクリアしました。');
+    saveAppState();
+  });
+  document.getElementById('showAllCustomers').addEventListener('click', () => setAllCustomersVisible(true));
+  document.getElementById('hideAllCustomers').addEventListener('click', () => setAllCustomersVisible(false));
+  document.getElementById('shipCellLabel').addEventListener('change', saveAppState);
+  ['shipStart', 'shipEnd'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => { saveAppState(); updatePrintFit(); });
+  });
+  document.getElementById('shipSkipWeekend').addEventListener('change', () => { saveAppState(); updatePrintFit(); });
+  document.getElementById('shipRangeThisMonth').addEventListener('click', () => {
+    const now = new Date();
+    setShipRange(new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  });
+  document.getElementById('shipRangeNextMonth').addEventListener('click', () => {
+    const now = new Date();
+    setShipRange(new Date(now.getFullYear(), now.getMonth() + 1, 1), new Date(now.getFullYear(), now.getMonth() + 2, 0));
+  });
+  document.getElementById('shipRange30').addEventListener('click', () => {
+    const now = new Date();
+    setShipRange(now, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30));
+  });
+  document.getElementById('shipRangeAll').addEventListener('click', () => {
+    const dates = [];
+    collectShipmentsForState().forEach(s => s.entries.forEach(e => { if (e.date) dates.push(e.date); }));
+    if (!dates.length) return showStatus('出荷日が登録されていません。', true);
+    dates.sort();
+    setShipRange(new Date(dates[0]), new Date(dates[dates.length - 1]));
+    showStatus('登録済みの出荷日全体（' + dates[0] + ' 〜 ' + dates[dates.length - 1] + '）を表示範囲にしました。');
+  });
+
+  document.getElementById('calPrev').addEventListener('click', () => {
+    calendarMonth = addMonths(calendarMonth, -1);
+    renderCalendar();
+  });
+  document.getElementById('calNext').addEventListener('click', () => {
+    calendarMonth = addMonths(calendarMonth, 1);
+    renderCalendar();
+  });
+  document.getElementById('calApply').addEventListener('click', applyCalendarSelection);
+  document.getElementById('calClear').addEventListener('click', () => {
+    calendarSelection = [];
+    renderCalendar();
+  });
+  document.getElementById('calClose').addEventListener('click', closeShipDateModal);
+  shipDateModal.addEventListener('click', e => {
+    if (e.target === shipDateModal) closeShipDateModal();
+  });
   document.getElementById('clearMaintenanceTasks').addEventListener('click', () => {
     if (!window.confirm('メンテナンスタスクをすべて削除します。本当にいいですか？')) return;
     maintenanceTbody.innerHTML = '';
@@ -2044,7 +2851,10 @@
     closeColorPresets();
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { closeColorPresets(); }
+    if (e.key !== 'Escape') return;
+    if (colorPopover.classList.contains('open')) { closeColorPresets(); return; }
+    if (shipDateModal.classList.contains('open')) { closeShipDateModal(); return; }
+    if (scheduleModal.classList.contains('open')) closeScheduleModal();
   });
   window.addEventListener('resize', closeColorPresets);
   window.addEventListener('scroll', closeColorPresets, true);
@@ -2070,6 +2880,8 @@
   applyPrintSettings();
   if (!ordersTbody.querySelector('tr')) addOrderRow({ patternName: '標準' });
   if (!maintenanceTbody.querySelector('tr')) addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
+  if (!shipTbody.querySelector('tr')) addShipRow();
+  syncCustomers();
   updateDisplayModeUI();
   saveAppState();
   if (restoredFromSession) showStatus('ページ再読込のため一時キャッシュを復元しました。確定保存はJSON保存を使ってください。');
