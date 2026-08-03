@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>工程逆算スケジューラ</title>
-  <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#2563eb">
   <style>
     :root {
@@ -155,31 +154,37 @@
     .fit-ng { color: #b91c1c; }
     .hint { margin: 6px 0 0; font-size: .82rem; color: #475569; }
 
-    /* 画面上での印刷サイズ確認 */
-    body.print-preview .matrix:not(.matrix-auto) th, body.print-preview .matrix:not(.matrix-auto) td {
-      width: var(--print-cell-width); min-width: var(--print-cell-width); max-width: var(--print-cell-width);
-      padding: 1px; line-height: 1.15; overflow: hidden;
+    /* 画面上での印刷サイズ確認。
+       @media screen で囲うのは必須。囲わないと印刷にも適用され、
+       ・用紙右端の赤い破線がそのまま紙に出る
+       ・詳細度が @media print 側より高いため印刷時の表幅まで書き換えてしまう
+       （＝プレビューのON/OFFで印刷結果が変わる）という不具合になる。 */
+    @media screen {
+      body.print-preview .matrix:not(.matrix-auto) th, body.print-preview .matrix:not(.matrix-auto) td {
+        width: var(--print-cell-width); min-width: var(--print-cell-width); max-width: var(--print-cell-width);
+        padding: 1px; line-height: 1.15; overflow: hidden;
+      }
+      body.print-preview .matrix:not(.matrix-auto) th { height: var(--print-head-height); }
+      body.print-preview .matrix:not(.matrix-auto) td { height: var(--print-body-height); }
+      body.print-preview .matrix th { font-size: var(--print-head-font-size); }
+      body.print-preview .matrix td { font-size: var(--print-body-font-size); }
+      body.print-preview .matrix-auto th, body.print-preview .matrix-auto td { padding: 1px 3px; line-height: 1.15; }
+      /* 日付・合計は本文の文字サイズに引きずられないよう見出しの文字サイズに固定 */
+      body.print-preview .matrix-auto .cal-date-col, body.print-preview .matrix-auto .cal-total-col { font-size: var(--print-head-font-size); }
+      /* 内容可変の表は用紙幅ぴったりに広げて、実際の印刷と同じ列幅・折返しにする */
+      body.print-preview .matrix-auto { width: var(--print-page-safe-width); max-width: var(--print-page-safe-width); }
+      /* 用紙の右端の目安線（画面だけ。印刷には出さない） */
+      body.print-preview .matrix-stack { position: relative; width: max-content; min-width: 100%; }
+      body.print-preview .matrix-stack::after {
+        content: ''; position: absolute; top: 0; bottom: 0; left: var(--print-page-width);
+        border-left: 2px dashed #ef4444; pointer-events: none;
+      }
+      body.print-preview .matrix:not(.matrix-auto) .left-col { width: var(--print-left-col); min-width: var(--print-left-col); max-width: var(--print-left-col); }
+      body.print-preview .matrix:not(.matrix-auto) .qty-col { width: var(--print-qty-col); min-width: var(--print-qty-col); max-width: var(--print-qty-col); }
+      body.print-preview .matrix:not(.matrix-auto) .due-col { width: var(--print-due-col); min-width: var(--print-due-col); max-width: var(--print-due-col); }
+      html[data-print-color='mono'] body.print-preview .matrix td { background: #fff !important; color: #111 !important; }
+      html[data-print-color='mono'] body.print-preview .matrix td.cell-outline { border-color: #111 !important; }
     }
-    body.print-preview .matrix:not(.matrix-auto) th { height: var(--print-head-height); }
-    body.print-preview .matrix:not(.matrix-auto) td { height: var(--print-body-height); }
-    body.print-preview .matrix th { font-size: var(--print-head-font-size); }
-    body.print-preview .matrix td { font-size: var(--print-body-font-size); }
-    body.print-preview .matrix-auto th, body.print-preview .matrix-auto td { padding: 1px 3px; line-height: 1.15; }
-    /* 日付・合計は本文の文字サイズに引きずられないよう見出しの文字サイズに固定 */
-    body.print-preview .matrix-auto .cal-date-col, body.print-preview .matrix-auto .cal-total-col { font-size: var(--print-head-font-size); }
-    /* 内容可変の表は用紙幅ぴったりに広げて、実際の印刷と同じ列幅・折返しにする */
-    body.print-preview .matrix-auto { width: var(--print-page-safe-width); max-width: var(--print-page-safe-width); }
-    /* 用紙の右端の目安線 */
-    body.print-preview .matrix-stack { position: relative; width: max-content; min-width: 100%; }
-    body.print-preview .matrix-stack::after {
-      content: ''; position: absolute; top: 0; bottom: 0; left: var(--print-page-width);
-      border-left: 2px dashed #ef4444; pointer-events: none;
-    }
-    body.print-preview .matrix:not(.matrix-auto) .left-col { width: var(--print-left-col); min-width: var(--print-left-col); max-width: var(--print-left-col); }
-    body.print-preview .matrix:not(.matrix-auto) .qty-col { width: var(--print-qty-col); min-width: var(--print-qty-col); max-width: var(--print-qty-col); }
-    body.print-preview .matrix:not(.matrix-auto) .due-col { width: var(--print-due-col); min-width: var(--print-due-col); max-width: var(--print-due-col); }
-    html[data-print-color='mono'] body.print-preview .matrix td { background: #fff !important; color: #111 !important; }
-    html[data-print-color='mono'] body.print-preview .matrix td.cell-outline { border-color: #111 !important; }
 
     @media print {
       body { background: #fff; }
@@ -326,7 +331,7 @@
     </div>
   </section>
 
-  <section class="card" id="patternSection" data-modes="daily">
+  <section class="card" data-modes="daily">
     <h2>2) 作業手順登録（工程色つき）</h2>
     <div class="row">
       <div>
@@ -352,7 +357,7 @@
     <p class="hint">「塗り方」で外枠のみの着色、「枠内表示」で工程セルに数量を表示できます。色は🎨のプリセットから選ぶと揃えやすくなります。</p>
   </section>
 
-  <section class="card" id="ordersSection" data-modes="daily">
+  <section class="card" data-modes="daily">
     <h2>3) 注文登録（複数件）</h2>
     <div class="scroll"><table id="ordersTable">
       <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th>品名</th><th style="width:110px;">数量</th><th style="width:150px;">出荷日</th><th style="width:110px;">設定</th><th style="width:160px;">作業パターン</th><th style="width:56px;">削除</th></tr></thead>
@@ -366,7 +371,7 @@
     <p class="hint">品名・数量・出荷日はすべて空欄のままでも出力できます（空行・記入欄として使えます）。「設定」から繰り返し（毎週／第n週／毎月）も指定できます。並べ替えは出荷日の早い順で、繰り返し行は次回予定日、日付なしの行は最後にまとめます。</p>
   </section>
 
-  <section class="card hidden" id="maintenanceSection" data-modes="monthly">
+  <section class="card hidden" data-modes="monthly">
     <h2>3B) メンテナンスタスク登録（月次）</h2>
     <div class="scroll"><table id="maintenanceTable">
       <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th>物品名</th><th style="width:100px;">数量</th><th>タスク</th><th style="width:140px;">開始月</th><th style="width:110px;">周期(月)</th><th style="width:132px;">色</th><th style="width:104px;">塗り方</th><th style="width:140px;">枠内表示</th><th style="width:56px;">削除</th></tr></thead>
@@ -380,7 +385,7 @@
     <p class="hint">同じ物品名のタスクは1行にまとめて表示されます。物品名・数量・開始月が空欄の行はそのまま空行として出力されます。</p>
   </section>
 
-  <section class="card hidden" id="shipSection" data-modes="shipping">
+  <section class="card hidden" data-modes="shipping">
     <h2>3C) 出荷入力</h2>
     <div class="scroll"><table id="shipTable">
       <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th style="width:180px;">取引先</th><th style="width:180px;">品名</th><th>出荷日 ＆ 数量</th><th style="width:120px;">出荷日追加</th><th style="width:56px;">削除</th></tr></thead>
@@ -409,7 +414,7 @@
     <div class="customer-filter" id="customerFilter"></div>
   </section>
 
-  <section class="card hidden" id="caliberSection" data-modes="caliber">
+  <section class="card hidden" data-modes="caliber">
     <h2>3D) 出荷入力（取引先 → 外径 → 長さ・数量・出荷日）</h2>
     <div class="tabbar" id="caliberCustomerTabs"></div>
     <div class="tab-tools" id="caliberCustomerTools"></div>
@@ -510,7 +515,7 @@
     <div class="row" style="margin-top:8px;">
       <button id="autoFitPrint" class="secondary">用紙幅に自動フィット</button>
       <button id="autoFitPrintHeight" class="secondary">用紙高さに自動フィット</button>
-      <label class="inline"><input type="checkbox" id="printStackPerPage"> 折返しの段ごとにページを分ける</label>
+      <label class="inline" data-modes="daily monthly shipping"><input type="checkbox" id="printStackPerPage"> 折返しの段ごとにページを分ける</label>
       <label class="inline"><input type="checkbox" id="printPreview"> 画面で印刷サイズを確認</label>
       <button id="printPdf" class="primary">印刷 / PDF出力</button>
     </div>
@@ -606,8 +611,7 @@
       maintenanceTasks: [],
       shipments: [],
       customers: {}
-    },
-    backups: {}
+    }
   };
   const stepsTbody = document.querySelector('#stepsTable tbody');
   const ordersTbody = document.querySelector('#ordersTable tbody');
@@ -845,7 +849,10 @@
       colorMode: document.getElementById('printColorMode').value === 'mono' ? 'mono' : 'color',
       wrapDays: Number(document.getElementById('printWrapDays').value) || 0,
       wrapMonths: Number(document.getElementById('printWrapMonths').value) || 0,
-      stackPerPage: document.getElementById('printStackPerPage').checked,
+      // 出荷数量表は月ごとに改ページする作りなので、この指定は使わない。
+      // 有効なままだと body.stack-per-page .matrix の break-inside:avoid が
+      // 「1ページに収まらない月の表」にも掛かり、下端で切れる原因になる。
+      stackPerPage: getDisplayMode() !== 'caliber' && document.getElementById('printStackPerPage').checked,
       preview: document.getElementById('printPreview').checked
     };
   }
@@ -2860,6 +2867,26 @@
     const table = document.createElement('table');
     table.className = 'matrix matrix-auto';
 
+    // 外径列（＋その他）に同じ割合を指定して、残り幅を均等に分け合わせる。
+    // 指定しないと table-layout:auto が中身の量に比例して配るため、
+    // 出荷の少ない外径の列だけ極端に細くなって帳票として不揃いに見える。
+    // 日付・合計列は CSS の width:1% + nowrap で内容ぴったりに縮み、余りが外径列に回る。
+    // 配分を100%ではなく90%にしているのは、日付・合計の 1% と合わせて100%を超えると
+    // ブラウザの正規化で端数が最終列だけに寄り、その列だけ細くなるため（実測で約18px差）。
+    // 余らせた分も結局は伸縮する外径列が吸収するので、表は用紙幅いっぱいのまま。
+    const dataColCount = mainSizes.length + (hasOther ? 1 : 0);
+    if (dataColCount) {
+      const colgroup = document.createElement('colgroup');
+      colgroup.appendChild(document.createElement('col')); // 日付
+      colgroup.appendChild(document.createElement('col')); // 合計
+      for (let i = 0; i < dataColCount; i++) {
+        const col = document.createElement('col');
+        col.style.width = (90 / dataColCount) + '%';
+        colgroup.appendChild(col);
+      }
+      table.appendChild(colgroup);
+    }
+
     const thead = document.createElement('thead');
     const head = document.createElement('tr');
     head.innerHTML = '<th class="cal-date-col">日付</th><th class="cal-total-col">合計</th>';
@@ -2915,7 +2942,7 @@
       const tr = document.createElement('tr');
       if (day.getDay() === 0) tr.className = 'is-sun';
       else if (day.getDay() === 6) tr.className = 'is-sat';
-      if (holidaySet.has(iso)) tr.className += ' is-holiday';
+      if (holidaySet.has(iso)) tr.classList.add('is-holiday');
 
       const dateCell = document.createElement('td');
       dateCell.className = 'cal-date-col';
@@ -3495,22 +3522,12 @@
     updateDisplayModeUI();
   }
 
-  function loadBackups() {
-    return appData.backups && typeof appData.backups === 'object' ? appData.backups : {};
-  }
-
-  function saveBackups(backups) {
-    appData.backups = backups && typeof backups === 'object' ? backups : {};
-    persistSessionCache();
-  }
-
   function persistSessionCache() {
     try {
       sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({
         version: DATA_VERSION,
         patterns: appData.patterns,
-        state: appData.state,
-        backups: appData.backups
+        state: appData.state
       }));
     } catch (e) {}
   }
@@ -3522,7 +3539,6 @@
       const normalized = normalizeImportedData(JSON.parse(raw));
       appData.patterns = normalized.patterns;
       appData.state = normalized.state;
-      appData.backups = normalized.backups;
       return true;
     } catch (e) {
       return false;
@@ -3543,8 +3559,7 @@
         shipments: Array.isArray(rawState.shipments) ? rawState.shipments.map(normalizeShipment) : [],
         customers: normalizeCustomerMap(rawState.customers),
         caliberCustomers: normalizeCaliberData(rawState.caliberCustomers)
-      },
-      backups: safe.backups && typeof safe.backups === 'object' ? safe.backups : {}
+      }
     };
   }
 
@@ -3553,8 +3568,7 @@
     const payload = {
       version: DATA_VERSION,
       patterns: loadPatterns(),
-      state: loadAppState(),
-      backups: loadBackups()
+      state: loadAppState()
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -3576,7 +3590,6 @@
         const isLegacy = !parsed || typeof parsed.version !== 'number';
         const data = normalizeImportedData(parsed);
         savePatterns(data.patterns);
-        saveBackups(data.backups);
         appData.state = data.state;
 
         if (!Object.keys(loadPatterns()).length) savePatterns({ '標準': SAMPLE_STEPS });
@@ -3766,6 +3779,7 @@
 
   document.getElementById('displayMode').addEventListener('change', () => {
     updateDisplayModeUI();
+    applyPrintSettings(); // モードで有効な印刷指定が変わる（stack-per-page など）
     saveAppState();
   });
   ['startDate', 'horizonDays', 'holidayList', 'monthlyStartMonth', 'horizonMonths'].forEach(id => {
@@ -3884,15 +3898,9 @@
   if (!ordersTbody.querySelector('tr')) addOrderRow({ patternName: '標準' });
   if (!maintenanceTbody.querySelector('tr')) addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
   if (!shipTbody.querySelector('tr')) addShipRow();
-  syncCustomers();
-  renderCaliberUI();
-  updateDisplayModeUI();
+  // syncCustomers / renderCaliberUI / updateDisplayModeUI は restoreAppState 内で実行済み
   saveAppState();
   if (restoredFromSession) showStatus('ページ再読込のため一時キャッシュを復元しました。確定保存はJSON保存を使ってください。');
-
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js'));
-  }
 })();
 </script>
 </body>
