@@ -64,6 +64,20 @@
     .modal-title { margin: 0 0 8px; font-size: 1rem; }
     .modal-actions { display: flex; gap: 8px; margin-top: 8px; }
 
+    /* セクションの折りたたみ（見出しクリックで開閉） */
+    .card > h2.collapsible { cursor: pointer; user-select: none; }
+    .card > h2.collapsible::before {
+      content: '\25bc'; display: inline-block; width: 1em; margin-right: 4px;
+      font-size: .72em; color: #64748b; vertical-align: middle;
+    }
+    .card.collapsed > h2.collapsible::before { content: '\25b6'; }
+    .card > h2.collapsible:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; border-radius: 4px; }
+    @media screen {
+      /* 畳んだカードは見出しより後ろを隠す。印刷には効かせないので、
+         出力カードを畳んだまま印刷しても白紙にはならない。 */
+      .card.collapsed > h2.collapsible ~ * { display: none !important; }
+    }
+
     /* 工程セル（外枠のみ着色） */
     .matrix td.cell-outline { background: #fff; border-width: 2px; border-style: solid; font-weight: 700; }
     .cell-qty { display: block; font-weight: 700; }
@@ -84,18 +98,8 @@
     .ship-chip-date { font-size: .78rem; font-weight: 700; white-space: nowrap; }
     .ship-chip-qty { width: 62px; padding: 2px 4px; font-size: .78rem; border-radius: 6px; text-align: right; }
     .chip-del { width: 20px; height: 20px; padding: 0; line-height: 1; border-radius: 999px; font-size: 12px; }
-    .ship-cell-actions { display: flex; flex-direction: column; gap: 4px; }
-    .ship-cell-actions button { padding: 4px 6px; font-size: 12px; }
-
-    /* 取引先フィルタ */
-    .customer-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-    .cust-item { display: flex; align-items: center; gap: 6px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 4px 8px; background: #fff; }
-    .cust-item.is-hidden { opacity: .45; }
-    .cust-name { font-size: .86rem; font-weight: 600; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* 取引先の色ボタン（出荷数量表のタブで使用） */
     .cust-color { width: 34px; min-width: 34px; height: 28px; padding: 2px; }
-    .cust-item .preset-btn { flex: 0 0 28px; width: 28px; height: 28px; }
-    .cust-item input[type=checkbox] { width: auto; }
-
     /* カレンダー（出荷日まとめて入力） */
     .cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
     .cal-head button { width: 40px; flex: 0 0 40px; }
@@ -238,7 +242,6 @@
       .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
       #stepsTable, #ordersTable { min-width: 860px; }
       #maintenanceTable { min-width: 1040px; }
-      #shipTable { min-width: 900px; }
       .matrix th, .matrix td { min-width: 52px; font-size: .78rem; padding: 4px 3px; }
       .left-col { min-width: 120px; }
       .qty-col { min-width: 60px; }
@@ -252,7 +255,7 @@
   <h1>工程逆算スケジューラ</h1>
   <p class="lead">複数注文をまとめて表示。納期と作業手順（色付き）を登録し、日付スケールで残作業を見える化します。月次モードでは繰り返しメンテナンスタスクを管理できます。</p>
 
-  <section class="card">
+  <section class="card" data-collapse-key="schedule">
     <h2>1) 日付スケール設定</h2>
     <div class="grid">
       <div>
@@ -260,29 +263,29 @@
         <select id="displayMode">
           <option value="daily" selected>日次（工程逆算）</option>
           <option value="monthly">月次（メンテナンス）</option>
-          <option value="shipping">出荷（数量集計）</option>
           <option value="caliber">出荷数量表（外径別）</option>
+          <option value="generic">汎用集計表（名称・単位を自由設定）</option>
         </select>
       </div>
-      <div data-modes="caliber">
+      <div data-modes="caliber generic">
         <label for="caliberStartMonth">表示開始月</label>
         <input type="month" id="caliberStartMonth">
       </div>
-      <div data-modes="caliber">
+      <div data-modes="caliber generic">
         <label for="caliberMonths">表示月数</label>
         <input type="number" id="caliberMonths" min="1" max="12" value="1">
       </div>
-      <div data-modes="caliber">
-        <label for="caliberCustomer">表示する取引先</label>
+      <div data-modes="caliber generic">
+        <label for="caliberCustomer" id="caliberCustomerLabel">表示する取引先</label>
         <select id="caliberCustomer"><option value="">全取引先</option></select>
       </div>
-      <div data-modes="caliber">
-        <label for="caliberMaxCols">外径の列数上限（超過分は「その他」列）</label>
+      <div data-modes="caliber generic">
+        <label for="caliberMaxCols" id="caliberMaxColsLabel">外径の列数上限（超過分は「その他」列）</label>
         <input type="number" id="caliberMaxCols" min="1" max="40" value="12">
       </div>
-      <label class="inline" data-modes="caliber"><input type="checkbox" id="caliberShowEmptyDays" checked> 出荷のない日も表示する</label>
-      <label class="inline" data-modes="caliber"><input type="checkbox" id="caliberSkipHolidays"> 土日・休日を表示しない</label>
-      <label class="inline" data-modes="caliber"><input type="checkbox" id="caliberStretchRows" checked> 行の高さを用紙いっぱいに広げる</label>
+      <label class="inline" data-modes="caliber generic"><input type="checkbox" id="caliberShowEmptyDays" checked> データのない日も表示する</label>
+      <label class="inline" data-modes="caliber generic"><input type="checkbox" id="caliberSkipHolidays"> 土日・休日を表示しない</label>
+      <label class="inline" data-modes="caliber generic"><input type="checkbox" id="caliberStretchRows" checked> 行の高さを用紙いっぱいに広げる</label>
       <div data-modes="daily">
         <label for="startDate">表示開始日</label>
         <input type="date" id="startDate">
@@ -299,24 +302,9 @@
         <label for="horizonMonths">表示月数</label>
         <input type="number" id="horizonMonths" min="1" max="120" value="24">
       </div>
-      <div data-modes="shipping">
-        <label for="shipStart">期間 開始日</label>
-        <input type="date" id="shipStart">
-      </div>
-      <div data-modes="shipping">
-        <label for="shipEnd">期間 終了日</label>
-        <input type="date" id="shipEnd">
-      </div>
       <label class="inline" data-modes="daily"><input type="checkbox" id="skipWeekend" checked> 土日を除外</label>
-      <label class="inline" data-modes="shipping"><input type="checkbox" id="shipSkipWeekend"> 土日・追加休日を除いて表示</label>
     </div>
-    <div class="row" data-modes="shipping" style="margin-top:6px;">
-      <button id="shipRangeThisMonth" class="secondary" type="button">今月</button>
-      <button id="shipRangeNextMonth" class="secondary" type="button">翌月</button>
-      <button id="shipRange30" class="secondary" type="button">今日から30日</button>
-      <button id="shipRangeAll" class="secondary" type="button">登録データ全体</button>
-    </div>
-    <div data-modes="daily shipping caliber">
+    <div data-modes="daily caliber generic">
       <label for="holidayList">追加休日（改行区切り / 例: 2026-02-11）</label>
       <textarea id="holidayList"></textarea>
       <div class="row" style="margin-top:6px;">
@@ -331,7 +319,7 @@
     </div>
   </section>
 
-  <section class="card" data-modes="daily">
+  <section class="card" data-modes="daily" data-collapse-key="steps">
     <h2>2) 作業手順登録（工程色つき）</h2>
     <div class="row">
       <div>
@@ -357,7 +345,7 @@
     <p class="hint">「塗り方」で外枠のみの着色、「枠内表示」で工程セルに数量を表示できます。色は🎨のプリセットから選ぶと揃えやすくなります。</p>
   </section>
 
-  <section class="card" data-modes="daily">
+  <section class="card" data-modes="daily" data-collapse-key="orders">
     <h2>3) 注文登録（複数件）</h2>
     <div class="scroll"><table id="ordersTable">
       <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th>品名</th><th style="width:110px;">数量</th><th style="width:150px;">出荷日</th><th style="width:110px;">設定</th><th style="width:160px;">作業パターン</th><th style="width:56px;">削除</th></tr></thead>
@@ -371,7 +359,7 @@
     <p class="hint">品名・数量・出荷日はすべて空欄のままでも出力できます（空行・記入欄として使えます）。「設定」から繰り返し（毎週／第n週／毎月）も指定できます。並べ替えは出荷日の早い順で、繰り返し行は次回予定日、日付なしの行は最後にまとめます。</p>
   </section>
 
-  <section class="card hidden" data-modes="monthly">
+  <section class="card hidden" data-modes="monthly" data-collapse-key="maintenance">
     <h2>3B) メンテナンスタスク登録（月次）</h2>
     <div class="scroll"><table id="maintenanceTable">
       <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th>物品名</th><th style="width:100px;">数量</th><th>タスク</th><th style="width:140px;">開始月</th><th style="width:110px;">周期(月)</th><th style="width:132px;">色</th><th style="width:104px;">塗り方</th><th style="width:140px;">枠内表示</th><th style="width:56px;">削除</th></tr></thead>
@@ -385,44 +373,79 @@
     <p class="hint">同じ物品名のタスクは1行にまとめて表示されます。物品名・数量・開始月が空欄の行はそのまま空行として出力されます。</p>
   </section>
 
-  <section class="card hidden" data-modes="shipping">
-    <h2>3C) 出荷入力</h2>
-    <div class="scroll"><table id="shipTable">
-      <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th style="width:180px;">取引先</th><th style="width:180px;">品名</th><th>出荷日 ＆ 数量</th><th style="width:120px;">出荷日追加</th><th style="width:56px;">削除</th></tr></thead>
-      <tbody></tbody>
-    </table></div>
-    <div class="row" style="margin-top:8px;">
-      <button id="addShip" class="secondary">行を追加</button>
-      <button id="sortShip" class="secondary">出荷日順に並べ替え</button>
-      <button id="clearShip" class="danger">出荷データをクリア</button>
-    </div>
-    <p class="hint">「＋出荷日」でカレンダーが開きます。日付をポチポチ選んで数量を入れ「選択した日を追加」で一括登録でき、カレンダーは開いたままなので数量を変えて続けて登録できます。登録済みの行に後から追加するのも同じ操作です。「複製」は取引先と品名を引き継いだ行を下に作ります。取引先・品名の入力欄は入力済みの値から候補を選べます。</p>
-    <h2 style="margin-top:14px;">取引先の表示・色</h2>
-    <div class="row">
-      <button id="showAllCustomers" class="secondary" type="button">すべて表示</button>
-      <button id="hideAllCustomers" class="secondary" type="button">すべて非表示</button>
+  <section class="card hidden" data-modes="generic" data-collapse-key="genericLabels">
+    <h2>2) 項目名・単位の設定</h2>
+    <p class="lead">この表での呼び名と単位を決めます。単位は値の前・後ろどちらにも付けられます（例: 前＝φ100 ／ 後ろ＝100mm）。</p>
+    <div class="grid">
       <div>
-        <label for="shipCellLabel">セルの表示内容</label>
-        <select id="shipCellLabel">
-          <option value="qty" selected>数量</option>
-          <option value="name">取引先</option>
-          <option value="both">取引先+数量</option>
-          <option value="none">色のみ</option>
-        </select>
+        <label for="genericGroupLabel">大分類の名称（タブの1段目）</label>
+        <input id="genericGroupLabel" placeholder="取引先">
+      </div>
+      <div>
+        <label for="genericSizeLabel">中分類の名称（タブの2段目・表の列）</label>
+        <input id="genericSizeLabel" placeholder="サイズ">
+      </div>
+      <div>
+        <label for="genericItemLabel">明細の名称（表の行）</label>
+        <input id="genericItemLabel" placeholder="長さ">
       </div>
     </div>
-    <div class="customer-filter" id="customerFilter"></div>
+    <div class="grid" style="margin-top:8px;">
+      <div class="row">
+        <div>
+          <label for="genericSizeUnit">中分類の単位</label>
+          <input id="genericSizeUnit" placeholder="例: mm / φ">
+        </div>
+        <div>
+          <label for="genericSizeUnitPos">位置</label>
+          <select id="genericSizeUnitPos">
+            <option value="after" selected>値の後ろ</option>
+            <option value="before">値の前</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="genericItemUnit">明細の単位</label>
+          <input id="genericItemUnit" placeholder="例: mm / L">
+        </div>
+        <div>
+          <label for="genericItemUnitPos">位置</label>
+          <select id="genericItemUnitPos">
+            <option value="after" selected>値の後ろ</option>
+            <option value="before">値の前</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="genericQtyUnit">数量の単位</label>
+          <input id="genericQtyUnit" placeholder="例: 個 / 本 / kg">
+        </div>
+        <div>
+          <label for="genericQtyUnitPos">位置</label>
+          <select id="genericQtyUnitPos">
+            <option value="after" selected>値の後ろ</option>
+            <option value="before">値の前</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px;">
+      <button id="genericResetLabels" class="secondary" type="button">既定値に戻す</button>
+    </div>
+    <p class="hint" id="genericPreview"></p>
   </section>
 
-  <section class="card hidden" data-modes="caliber">
-    <h2>3D) 出荷入力（取引先 → 外径 → 長さ・数量・出荷日）</h2>
+  <section class="card hidden" data-modes="caliber generic" data-collapse-key="tabInput">
+    <h2 id="tabSectionTitle">3C) 出荷入力（取引先 → 外径 → 長さ・数量・出荷日）</h2>
     <div class="tabbar" id="caliberCustomerTabs"></div>
     <div class="tab-tools" id="caliberCustomerTools"></div>
     <div class="tab-panel" id="caliberPanel">
       <div class="tabbar" id="caliberDiameterTabs"></div>
       <div class="tab-tools" id="caliberDiameterTools"></div>
       <div class="scroll"><table id="caliberItemsTable">
-        <thead><tr><th style="width:48px;">No</th><th style="width:140px;">長さ (L)</th><th>出荷日 ＆ 数量</th><th style="width:110px;">出荷日追加</th><th style="width:56px;">削除</th></tr></thead>
+        <thead><tr><th style="width:48px;">No</th><th style="width:140px;" id="tabItemHead">長さ</th><th id="tabEntriesHead">出荷日 ＆ 数量</th><th style="width:110px;" id="tabAddDateHead">出荷日追加</th><th style="width:56px;">削除</th></tr></thead>
         <tbody></tbody>
       </table></div>
       <div class="row" style="margin-top:8px;">
@@ -431,16 +454,19 @@
         <button id="caliberSortItems" class="secondary" type="button">長さ順に並べ替え</button>
       </div>
     </div>
-    <p class="hint">取引先名を入れて「＋追加」でタブが増えます。取引先タブの中で外径（φ）を入れると外径タブが増えます。中身は長さごとに1行で、出荷日と数量はチップで横に並びます（数量はチップ上で直接編集、×で1件削除）。行の「＋出荷日」または下の「長さ＋出荷日をまとめて追加」でカレンダーから複数日を一度に登録できます。</p>
+    <p class="hint" id="tabHint"></p>
   </section>
 
-  <section class="card">
+  <section class="card" data-collapse-key="print">
     <div class="row">
       <button id="generate" class="primary">一覧を生成</button>
+      <button id="printPdf" class="primary">印刷 / PDF出力</button>
       <button id="importJson" class="secondary">JSON読込</button>
       <button id="exportJson" class="secondary">JSON保存</button>
       <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;">
     </div>
+    <div class="fit-note" id="printFit"></div>
+    <div class="status" id="status"></div>
 
     <h2 style="margin-top:14px;">印刷設定</h2>
     <div class="grid">
@@ -492,7 +518,7 @@
           <option value="mono">白黒</option>
         </select>
       </div>
-      <div data-modes="daily shipping">
+      <div data-modes="daily">
         <label for="printWrapDays">出力折返し（日単位）</label>
         <select id="printWrapDays">
           <option value="none" selected>折返しなし</option>
@@ -515,22 +541,17 @@
     <div class="row" style="margin-top:8px;">
       <button id="autoFitPrint" class="secondary">用紙幅に自動フィット</button>
       <button id="autoFitPrintHeight" class="secondary">用紙高さに自動フィット</button>
-      <label class="inline" data-modes="daily monthly shipping"><input type="checkbox" id="printStackPerPage"> 折返しの段ごとにページを分ける</label>
+      <label class="inline" data-modes="daily monthly"><input type="checkbox" id="printStackPerPage"> 折返しの段ごとにページを分ける</label>
       <label class="inline"><input type="checkbox" id="printPreview"> 画面で印刷サイズを確認</label>
-      <button id="printPdf" class="primary">印刷 / PDF出力</button>
     </div>
-    <div class="fit-note" id="printFit"></div>
-    <div class="status" id="status"></div>
   </section>
 
-  <section class="card print-target">
+  <section class="card print-target" data-collapse-key="result">
     <h2 id="resultTitle">4) 出力（Excel風一覧）</h2>
     <div id="result" class="scroll">まだ生成していません。</div>
   </section>
 </div>
 
-<datalist id="customerList"></datalist>
-<datalist id="productList"></datalist>
 
 <div id="shipDateModal" class="modal-backdrop" aria-hidden="true">
   <div class="modal-card">
@@ -608,15 +629,12 @@
       settings: {},
       steps: [],
       orders: [],
-      maintenanceTasks: [],
-      shipments: [],
-      customers: {}
+      maintenanceTasks: []
     }
   };
   const stepsTbody = document.querySelector('#stepsTable tbody');
   const ordersTbody = document.querySelector('#ordersTable tbody');
   const maintenanceTbody = document.querySelector('#maintenanceTable tbody');
-  const shipTbody = document.querySelector('#shipTable tbody');
   const resultEl = document.getElementById('result');
   const statusEl = document.getElementById('status');
   const scheduleModal = document.getElementById('scheduleModal');
@@ -786,39 +804,6 @@
     };
   }
 
-  function normalizeShipEntry(raw) {
-    const e = raw && typeof raw === 'object' ? raw : {};
-    return {
-      date: e.date != null ? String(e.date) : '',
-      qty: e.qty != null ? String(e.qty) : ''
-    };
-  }
-
-  function normalizeShipment(raw) {
-    const s = raw && typeof raw === 'object' ? raw : {};
-    return {
-      customer: s.customer != null ? String(s.customer) : '',
-      product: s.product != null ? String(s.product) : '',
-      entries: Array.isArray(s.entries) ? s.entries.map(normalizeShipEntry).filter(e => e.date) : []
-    };
-  }
-
-  function normalizeCustomerStyle(raw) {
-    const c = raw && typeof raw === 'object' ? raw : {};
-    return {
-      color: safeColor(c.color),
-      fill: normalizeFill(c.fill),
-      visible: c.visible !== false
-    };
-  }
-
-  function normalizeCustomerMap(raw) {
-    const out = {};
-    const src = raw && typeof raw === 'object' ? raw : {};
-    Object.keys(src).forEach(name => { out[name] = normalizeCustomerStyle(src[name]); });
-    return out;
-  }
-
   function normalizeOrder(raw) {
     const order = raw && typeof raw === 'object' ? raw : {};
     return {
@@ -831,6 +816,12 @@
   }
 
   /* ===== 印刷設定 ===== */
+  // 内容に合わせて列幅・行高が自動で決まるモード（表を作ってからでないと寸法が分からない）
+  function isAutoSizedMode() {
+    const mode = getDisplayMode();
+    return mode === 'caliber' || mode === 'generic';
+  }
+
   function getPrintConfig() {
     const paperKey = document.getElementById('printPaper').value;
     return {
@@ -849,10 +840,10 @@
       colorMode: document.getElementById('printColorMode').value === 'mono' ? 'mono' : 'color',
       wrapDays: Number(document.getElementById('printWrapDays').value) || 0,
       wrapMonths: Number(document.getElementById('printWrapMonths').value) || 0,
-      // 出荷数量表は月ごとに改ページする作りなので、この指定は使わない。
+      // 出荷数量表・汎用集計表は月ごとに改ページする作りなので、この指定は使わない。
       // 有効なままだと body.stack-per-page .matrix の break-inside:avoid が
       // 「1ページに収まらない月の表」にも掛かり、下端で切れる原因になる。
-      stackPerPage: getDisplayMode() !== 'caliber' && document.getElementById('printStackPerPage').checked,
+      stackPerPage: !isAutoSizedMode() && document.getElementById('printStackPerPage').checked,
       preview: document.getElementById('printPreview').checked
     };
   }
@@ -896,9 +887,7 @@
         unit: 'ヶ月'
       };
     }
-    const days = mode === 'shipping'
-      ? Math.max(1, countShippingDays())
-      : clampNum(document.getElementById('horizonDays').value, 1, 400, 25);
+    const days = clampNum(document.getElementById('horizonDays').value, 1, 400, 25);
     return {
       count: cfg.wrapDays > 0 ? Math.min(cfg.wrapDays, days) : days,
       unit: '日'
@@ -929,9 +918,6 @@
   function countOutputRows() {
     const mode = getDisplayMode();
     if (mode === 'daily') return ordersTbody.querySelectorAll('tr').length;
-    if (mode === 'shipping') {
-      return Math.max(1, buildShippingGroups(collectShipmentsForState(), loadCustomers()).length);
-    }
     const seen = new Set();
     let count = 0;
     collectMaintenanceTasksForState().forEach((task, index) => {
@@ -946,12 +932,10 @@
     const isMonthly = mode === 'monthly';
     const total = isMonthly
       ? clampNum(document.getElementById('horizonMonths').value, 1, 400, 24)
-      : mode === 'shipping'
-        ? Math.max(1, countShippingDays())
-        : clampNum(document.getElementById('horizonDays').value, 1, 400, 25);
+      : clampNum(document.getElementById('horizonDays').value, 1, 400, 25);
     const perRow = columnsPerPrintRow(cfg).count;
     const stacks = Math.max(1, Math.ceil(total / Math.max(1, perRow)));
-    const headRows = isMonthly ? 1 : 2; // 日次・出荷は日付行と曜日行の2行
+    const headRows = isMonthly ? 1 : 2; // 日次は日付行と曜日行の2行
     const bodyRows = Math.max(1, countOutputRows());
     const perStackPx = headRows * cfg.headHeight + bodyRows * cfg.bodyHeight + TABLE_BORDER_PX;
     // 段ごとにページを分ける場合は1段分だけが1ページに載ればよい
@@ -969,7 +953,7 @@
   function updatePrintFit(cfg) {
     const config = cfg || getPrintConfig();
     const el = document.getElementById('printFit');
-    const autoSized = getDisplayMode() === 'caliber';
+    const autoSized = isAutoSizedMode();
     // 内容可変の表では効かない設定を無効化して、迷わないようにする
     ['autoFitPrint', 'autoFitPrintHeight', 'printCellWidth', 'printHeadHeight', 'printBodyHeight', 'printLeftCol'].forEach(id => {
       const control = document.getElementById(id);
@@ -1578,264 +1562,10 @@
     return rows;
   }
 
-  /* ===== 出荷入力（取引先・品名・出荷日＋数量） ===== */
-  function getShipEntries(tr) {
-    try {
-      const parsed = JSON.parse(tr.dataset.entries || '[]');
-      return Array.isArray(parsed) ? parsed.map(normalizeShipEntry).filter(e => e.date) : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function setShipEntries(tr, entries) {
-    const clean = (Array.isArray(entries) ? entries : []).map(normalizeShipEntry).filter(e => e.date);
-    clean.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-    tr.dataset.entries = JSON.stringify(clean);
-    renderShipEntries(tr);
-  }
-
   function shortDateLabel(iso) {
     const parts = String(iso || '').split('-');
     if (parts.length !== 3) return String(iso || '');
     return Number(parts[1]) + '/' + Number(parts[2]);
-  }
-
-  function renderShipEntries(tr) {
-    const box = tr.querySelector('.ship-entries');
-    const entries = getShipEntries(tr);
-    box.innerHTML = '';
-    if (!entries.length) {
-      const empty = document.createElement('span');
-      empty.className = 'ship-empty';
-      empty.textContent = '出荷日なし（「＋出荷日」から追加）';
-      box.appendChild(empty);
-      return;
-    }
-    entries.forEach((entry, index) => {
-      const chip = document.createElement('span');
-      chip.className = 'ship-chip';
-
-      const label = document.createElement('span');
-      label.className = 'ship-chip-date';
-      label.textContent = shortDateLabel(entry.date);
-      label.title = entry.date;
-      chip.appendChild(label);
-
-      const qty = document.createElement('input');
-      qty.className = 'ship-chip-qty';
-      qty.value = entry.qty;
-      qty.placeholder = '数量';
-      qty.inputMode = 'decimal';
-      qty.addEventListener('input', () => {
-        const list = getShipEntries(tr);
-        if (list[index]) {
-          list[index].qty = qty.value;
-          tr.dataset.entries = JSON.stringify(list);
-          saveAppState();
-        }
-      });
-      chip.appendChild(qty);
-
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'danger chip-del';
-      del.textContent = '×';
-      del.title = entry.date + ' を削除';
-      del.addEventListener('click', () => {
-        const list = getShipEntries(tr);
-        list.splice(index, 1);
-        setShipEntries(tr, list);
-        saveAppState();
-      });
-      chip.appendChild(del);
-
-      box.appendChild(chip);
-    });
-  }
-
-  function addShipRow(shipment, insertAfter) {
-    const data = normalizeShipment(shipment);
-    const tr = document.createElement('tr');
-    tr.innerHTML = '<td class="ship-index"></td>' +
-      reorderCellHtml() +
-      '<td><input class="ship-customer" list="customerList" placeholder="取引先"></td>' +
-      '<td><input class="ship-product" list="productList" placeholder="品名"></td>' +
-      '<td><div class="ship-entries"></div></td>' +
-      '<td><div class="ship-cell-actions">' +
-        '<button type="button" class="secondary ship-add-date">＋出荷日</button>' +
-        '<button type="button" class="secondary ship-copy">複製</button>' +
-      '</div></td>' +
-      '<td><button type="button" class="danger del-ship">×</button></td>';
-
-    tr.querySelector('.ship-customer').value = data.customer;
-    tr.querySelector('.ship-product').value = data.product;
-
-    tr.querySelector('.del-ship').addEventListener('click', () => {
-      tr.remove();
-      refreshIndices(shipTbody, '.ship-index');
-      syncCustomers();
-      saveAppState();
-    });
-    tr.querySelector('.move-up').addEventListener('click', () => moveRow(tr, -1, shipTbody, '.ship-index', saveAppState));
-    tr.querySelector('.move-down').addEventListener('click', () => moveRow(tr, 1, shipTbody, '.ship-index', saveAppState));
-    tr.querySelector('.ship-add-date').addEventListener('click', () => openShipDateModal(tr));
-    tr.querySelector('.ship-copy').addEventListener('click', () => {
-      // 取引先と品名を引き継いだ行を直下に作る（出荷日は空）
-      addShipRow({ customer: tr.querySelector('.ship-customer').value, product: tr.querySelector('.ship-product').value }, tr);
-      saveAppState();
-      showStatus('取引先と品名を引き継いだ行を追加しました。');
-    });
-    tr.querySelector('.ship-customer').addEventListener('input', saveAppState);
-    tr.querySelector('.ship-product').addEventListener('input', saveAppState);
-    // 入力途中の文字が取引先として登録されないよう、確定時にだけ同期する
-    tr.querySelector('.ship-customer').addEventListener('change', () => { syncCustomers(); saveAppState(); });
-    tr.querySelector('.ship-product').addEventListener('change', () => { refreshShipDatalists(); saveAppState(); });
-
-    if (insertAfter && insertAfter.parentNode === shipTbody) shipTbody.insertBefore(tr, insertAfter.nextSibling);
-    else shipTbody.appendChild(tr);
-
-    setShipEntries(tr, data.entries);
-    refreshIndices(shipTbody, '.ship-index');
-    return tr;
-  }
-
-  function collectShipmentsForState() {
-    return [].slice.call(shipTbody.querySelectorAll('tr')).map(tr => ({
-      customer: tr.querySelector('.ship-customer').value.trim(),
-      product: tr.querySelector('.ship-product').value.trim(),
-      entries: getShipEntries(tr)
-    }));
-  }
-
-  function refreshShipDatalists() {
-    const shipments = collectShipmentsForState();
-    const fill = (id, values) => {
-      const list = document.getElementById(id);
-      list.innerHTML = '';
-      values.forEach(v => {
-        const opt = document.createElement('option');
-        opt.value = v;
-        list.appendChild(opt);
-      });
-    };
-    const uniq = key => {
-      const out = [];
-      shipments.forEach(s => { if (s[key] && out.indexOf(s[key]) < 0) out.push(s[key]); });
-      return out.sort();
-    };
-    fill('customerList', uniq('customer'));
-    fill('productList', uniq('product'));
-  }
-
-  /* ===== 取引先（色・表示切替） ===== */
-  function loadCustomers() {
-    if (!appData.state || typeof appData.state.customers !== 'object' || !appData.state.customers) {
-      if (appData.state) appData.state.customers = {};
-    }
-    return (appData.state && appData.state.customers) || {};
-  }
-
-  // 出荷データに登場する取引先だけを登録し、未設定の取引先には色を自動割り当てする
-  function syncCustomers() {
-    const known = loadCustomers();
-    const names = [];
-    collectShipmentsForState().forEach(s => {
-      if (s.customer && names.indexOf(s.customer) < 0) names.push(s.customer);
-    });
-    const next = {};
-    names.forEach((name, index) => {
-      next[name] = known[name]
-        ? normalizeCustomerStyle(known[name])
-        : { color: COLOR_PRESETS[index % COLOR_PRESETS.length].color, fill: 'solid', visible: true };
-    });
-    if (appData.state) appData.state.customers = next;
-    renderCustomerFilter(names, next);
-    refreshShipDatalists();
-    return next;
-  }
-
-  function renderCustomerFilter(names, map) {
-    const box = document.getElementById('customerFilter');
-    box.innerHTML = '';
-    if (!names.length) {
-      const note = document.createElement('span');
-      note.className = 'ship-empty';
-      note.textContent = '取引先を入力すると、ここに表示・色の設定が並びます。';
-      box.appendChild(note);
-      return;
-    }
-    names.forEach(name => {
-      const style = map[name];
-      const item = document.createElement('div');
-      item.className = 'cust-item' + (style.visible ? '' : ' is-hidden');
-
-      const label = document.createElement('label');
-      label.className = 'inline';
-      const check = document.createElement('input');
-      check.type = 'checkbox';
-      check.checked = style.visible;
-      check.addEventListener('change', () => {
-        loadCustomers()[name].visible = check.checked;
-        item.classList.toggle('is-hidden', !check.checked);
-        persistSessionCache();
-      });
-      const text = document.createElement('span');
-      text.className = 'cust-name';
-      text.textContent = name;
-      text.title = name;
-      label.appendChild(check);
-      label.appendChild(text);
-      item.appendChild(label);
-
-      const color = document.createElement('input');
-      color.type = 'color';
-      color.className = 'cust-color';
-      color.value = style.color;
-      const applyColor = () => {
-        loadCustomers()[name].color = color.value;
-        color.style.background = color.value;
-        color.style.borderColor = color.value;
-        persistSessionCache();
-      };
-      color.addEventListener('input', applyColor);
-      color.addEventListener('change', applyColor);
-      applyColor();
-      item.appendChild(color);
-
-      const fill = document.createElement('select');
-      fill.innerHTML = '<option value="solid">塗り</option><option value="outline">枠</option>';
-      fill.value = style.fill;
-      fill.style.width = 'auto';
-      fill.style.padding = '4px 6px';
-      fill.style.fontSize = '12px';
-      fill.addEventListener('change', () => {
-        loadCustomers()[name].fill = fill.value;
-        persistSessionCache();
-      });
-      item.appendChild(fill);
-
-      const preset = document.createElement('button');
-      preset.type = 'button';
-      preset.className = 'secondary preset-btn';
-      preset.textContent = '🎨';
-      preset.title = '色プリセットから選ぶ';
-      preset.addEventListener('click', e => {
-        e.stopPropagation();
-        openColorPresets(e.currentTarget, color, null, applyColor);
-      });
-      item.appendChild(preset);
-
-      box.appendChild(item);
-    });
-  }
-
-  function setAllCustomersVisible(visible) {
-    const map = loadCustomers();
-    Object.keys(map).forEach(name => { map[name].visible = visible; });
-    syncCustomers();
-    persistSessionCache();
-    showStatus(visible ? 'すべての取引先を表示にしました。' : 'すべての取引先を非表示にしました。');
   }
 
   /* ===== 日付カレンダー（出荷日・休日などで共用） ===== */
@@ -1890,26 +1620,6 @@
       values[input.dataset.key] = input.value.trim();
     });
     return values;
-  }
-
-  function openShipDateModal(tr) {
-    const product = tr.querySelector('.ship-product').value.trim();
-    const customer = tr.querySelector('.ship-customer').value.trim();
-    const entries = getShipEntries(tr);
-    openCalendarModal({
-      title: '出荷日をまとめて追加' + (product || customer ? '： ' + [customer, product].filter(Boolean).join(' / ') : ''),
-      fields: [{ key: 'qty', label: '数量（選択した日にまとめて設定）', placeholder: '例: 100', numeric: true }],
-      registered: entries.map(e => e.date),
-      initialMonth: entries.length ? parseMonthValue(entries[entries.length - 1].date.slice(0, 7)) : null,
-      onApply: (dates, values) => {
-        const list = getShipEntries(tr);
-        dates.forEach(date => list.push({ date, qty: values.qty || '' }));
-        setShipEntries(tr, list);
-        syncCustomers();
-        saveAppState();
-        return getShipEntries(tr).map(e => e.date);
-      }
-    });
   }
 
   function openHolidayCalendar() {
@@ -2004,10 +1714,85 @@
       added.length + '日を追加しました（' + added.map(shortDateLabel).join(', ') + '）。続けて選べます。';
   }
 
-  /* ===== 外径別 出荷数量表（タブ式入力） ===== */
-  let caliberData = [];            // [{name, color, diameters:[{size, items:[{length, qty, date}]}]}]
-  let activeCustomerIndex = 0;
-  let activeDiameterIndex = 0;
+  /* ===== タブ式入力（出荷数量表 / 汎用集計表で共用） =====
+     2つのモードはまったく同じ構造のデータを扱い、画面に出る「呼び名」と「単位」だけが違う。
+     そこで実装は1本にして、モードごとのプロファイルで表示文字列を差し替える。 */
+  let caliberData = [];            // [{name, color, fill, diameters:[{size, items:[{length, qty, date}]}]}]
+  let genericData = [];            // 同じ構造。汎用集計表モード用の独立したデータ
+  const tabModeState = {
+    caliber: { customer: 0, diameter: 0 },
+    generic: { customer: 0, diameter: 0 }
+  };
+
+  // 出荷数量表はこれまでどおり固定の呼び名・単位（φ100 / 1000L / 50本）
+  const CALIBER_PROFILE = {
+    title: '出荷数量表',
+    labels: { group: '取引先', size: '外径', item: '長さ', date: '出荷日' },
+    units: {
+      size: { text: 'φ', pos: 'before' },
+      item: { text: 'L', pos: 'after' },
+      qty: { text: '本', pos: 'after' }
+    }
+  };
+  const GENERIC_DEFAULTS = {
+    genericGroupLabel: '取引先',
+    genericSizeLabel: 'サイズ',
+    genericItemLabel: '長さ',
+    genericSizeUnit: '',
+    genericSizeUnitPos: 'after',
+    genericItemUnit: '',
+    genericItemUnitPos: 'after',
+    genericQtyUnit: '個',
+    genericQtyUnitPos: 'after'
+  };
+
+  function tabMode() {
+    return getDisplayMode() === 'generic' ? 'generic' : 'caliber';
+  }
+
+  function fieldText(id, fallback) {
+    const el = document.getElementById(id);
+    const value = el ? String(el.value || '').trim() : '';
+    return value || fallback;
+  }
+
+  function selectValue(id, fallback) {
+    const el = document.getElementById(id);
+    return el && el.value ? el.value : fallback;
+  }
+
+  function tabProfile() {
+    if (tabMode() === 'caliber') return CALIBER_PROFILE;
+    return {
+      title: '汎用集計表',
+      labels: {
+        group: fieldText('genericGroupLabel', GENERIC_DEFAULTS.genericGroupLabel),
+        size: fieldText('genericSizeLabel', GENERIC_DEFAULTS.genericSizeLabel),
+        item: fieldText('genericItemLabel', GENERIC_DEFAULTS.genericItemLabel),
+        date: '日付'
+      },
+      units: {
+        size: { text: fieldText('genericSizeUnit', ''), pos: selectValue('genericSizeUnitPos', 'after') },
+        item: { text: fieldText('genericItemUnit', ''), pos: selectValue('genericItemUnitPos', 'after') },
+        qty: { text: fieldText('genericQtyUnit', ''), pos: selectValue('genericQtyUnitPos', 'after') }
+      }
+    };
+  }
+
+  // 値に単位を付ける。単位が空なら値だけを返す。
+  function withUnit(value, unit) {
+    const text = String(value == null ? '' : value);
+    if (!unit || !unit.text) return text;
+    return unit.pos === 'before' ? unit.text + text : text + unit.text;
+  }
+
+  function tabData() {
+    return tabMode() === 'generic' ? genericData : caliberData;
+  }
+
+  function tabIndices() {
+    return tabModeState[tabMode()];
+  }
 
   function normalizeCaliberItem(raw) {
     const i = raw && typeof raw === 'object' ? raw : {};
@@ -2041,12 +1826,12 @@
   }
 
   function activeCustomer() {
-    return caliberData[activeCustomerIndex] || null;
+    return tabData()[tabIndices().customer] || null;
   }
 
   function activeDiameter() {
     const customer = activeCustomer();
-    return customer ? (customer.diameters[activeDiameterIndex] || null) : null;
+    return customer ? (customer.diameters[tabIndices().diameter] || null) : null;
   }
 
   function countCaliberItems(customer) {
@@ -2105,7 +1890,37 @@
     return btn;
   }
 
+  // モードごとの呼び名を入力画面に反映する
+  function applyTabModeLabels() {
+    const profile = tabProfile();
+    const L = profile.labels;
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    set('tabSectionTitle', '3C) 入力（' + L.group + ' → ' + L.size + ' → ' + L.item + '・数量・' + L.date + '）');
+    set('tabItemHead', L.item);
+    set('tabEntriesHead', L.date + ' ＆ 数量');
+    set('tabAddDateHead', L.date + '追加');
+    set('caliberAddItem', L.item + 'を追加');
+    set('caliberAddByCalendar', L.item + '＋' + L.date + 'をまとめて追加');
+    set('caliberSortItems', L.item + '順に並べ替え');
+    set('caliberCustomerLabel', '表示する' + L.group);
+    set('caliberMaxColsLabel', L.size + 'の列数上限（超過分は「その他」列）');
+    set('tabHint',
+      L.group + '名を入れて「＋追加」でタブが増えます。' + L.group + 'タブの中で' + L.size + 'を入れると' + L.size +
+      'タブが増えます。中身は' + L.item + 'ごとに1行で、' + L.date + 'と数量はチップで横に並びます' +
+      '（数量はチップ上で直接編集、×で1件削除）。行の「＋' + L.date + '」または下の「' + L.item + '＋' + L.date +
+      'をまとめて追加」でカレンダーから複数日を一度に登録できます。');
+    // 汎用モードは設定した単位の付き方を見本で示す
+    const preview = document.getElementById('genericPreview');
+    if (preview) {
+      preview.textContent = '表示例： ' + L.size + ' = ' + withUnit('100', profile.units.size) +
+        ' ／ ' + L.item + ' = ' + withUnit('1000', profile.units.item) +
+        ' ／ 数量 = ' + withUnit('50', profile.units.qty) +
+        '　（表のセルは「' + withUnit('1000', profile.units.item) + '-' + withUnit('50', profile.units.qty) + '」の形で並びます）';
+    }
+  }
+
   function renderCaliberUI() {
+    applyTabModeLabels();
     renderCaliberCustomerTabs();
     renderCaliberDiameterTabs();
     renderCaliberItems();
@@ -2118,27 +1933,30 @@
     bar.innerHTML = '';
     tools.innerHTML = '';
 
-    caliberData.forEach((customer, index) => {
-      bar.appendChild(makeTabButton(customer.name || '(名称なし)', index === activeCustomerIndex, () => {
-        activeCustomerIndex = index;
-        activeDiameterIndex = 0;
+    const L = tabProfile().labels;
+    const list = tabData();
+    const idx = tabIndices();
+    list.forEach((customer, index) => {
+      bar.appendChild(makeTabButton(customer.name || '(名称なし)', index === idx.customer, () => {
+        idx.customer = index;
+        idx.diameter = 0;
         renderCaliberUI();
       }, customer.color, countCaliberItems(customer)));
     });
-    bar.appendChild(makeTabAdder('取引先名', name => {
-      caliberData.push(normalizeCaliberCustomer({ name }, caliberData.length));
-      activeCustomerIndex = caliberData.length - 1;
-      activeDiameterIndex = 0;
+    bar.appendChild(makeTabAdder(L.group + '名', name => {
+      list.push(normalizeCaliberCustomer({ name }, list.length));
+      idx.customer = list.length - 1;
+      idx.diameter = 0;
       renderCaliberUI();
       saveAppState();
-      showStatus('取引先「' + name + '」のタブを作成しました。');
+      showStatus(L.group + '「' + name + '」のタブを作成しました。');
     }));
 
     const customer = activeCustomer();
     if (!customer) {
       const note = document.createElement('span');
       note.className = 'empty-note';
-      note.textContent = '取引先名を入力して「＋追加」を押すとタブが作られます。';
+      note.textContent = L.group + '名を入力して「＋追加」を押すとタブが作られます。';
       tools.appendChild(note);
       return;
     }
@@ -2170,20 +1988,20 @@
     tools.appendChild(fill);
 
     tools.appendChild(smallButton('名称変更', 'secondary', () => {
-      const next = window.prompt('取引先名を入力してください。', customer.name);
+      const next = window.prompt(L.group + '名を入力してください。', customer.name);
       if (next == null) return;
       customer.name = next.trim();
       renderCaliberUI();
       saveAppState();
     }));
-    tools.appendChild(smallButton('この取引先を削除', 'danger', () => {
-      if (!window.confirm('取引先「' + (customer.name || '(名称なし)') + '」と、その中の外径・出荷データをすべて削除します。')) return;
-      caliberData.splice(activeCustomerIndex, 1);
-      activeCustomerIndex = Math.max(0, activeCustomerIndex - 1);
-      activeDiameterIndex = 0;
+    tools.appendChild(smallButton('この' + L.group + 'を削除', 'danger', () => {
+      if (!window.confirm(L.group + '「' + (customer.name || '(名称なし)') + '」と、その中の' + L.size + '・データをすべて削除します。')) return;
+      list.splice(idx.customer, 1);
+      idx.customer = Math.max(0, idx.customer - 1);
+      idx.diameter = 0;
       renderCaliberUI();
       saveAppState();
-      showStatus('取引先を削除しました。');
+      showStatus(L.group + 'を削除しました。');
     }));
   }
 
@@ -2199,39 +2017,43 @@
     }
     document.getElementById('caliberPanel').classList.remove('hidden');
 
+    const profile = tabProfile();
+    const L = profile.labels;
+    const idx = tabIndices();
+    const sizeText = size => withUnit(size || '?', profile.units.size);
     customer.diameters.forEach((diameter, index) => {
-      bar.appendChild(makeTabButton('φ' + (diameter.size || '?'), index === activeDiameterIndex, () => {
-        activeDiameterIndex = index;
+      bar.appendChild(makeTabButton(sizeText(diameter.size), index === idx.diameter, () => {
+        idx.diameter = index;
         renderCaliberUI();
       }, null, diameter.items.length));
     });
-    bar.appendChild(makeTabAdder('外径 φ', size => {
+    bar.appendChild(makeTabAdder(L.size, size => {
       customer.diameters.push(normalizeCaliberDiameter({ size }));
-      activeDiameterIndex = customer.diameters.length - 1;
+      idx.diameter = customer.diameters.length - 1;
       renderCaliberUI();
       saveAppState();
-      showStatus('外径 φ' + size + ' のタブを作成しました。');
+      showStatus(L.size + ' ' + sizeText(size) + ' のタブを作成しました。');
     }));
 
     const diameter = activeDiameter();
     if (!diameter) {
       const note = document.createElement('span');
       note.className = 'empty-note';
-      note.textContent = '外径（φ）を入力して「＋追加」を押すとタブが作られます。';
+      note.textContent = L.size + 'を入力して「＋追加」を押すとタブが作られます。';
       tools.appendChild(note);
       return;
     }
-    tools.appendChild(smallButton('外径を変更', 'secondary', () => {
-      const next = window.prompt('外径（φ）を入力してください。', diameter.size);
+    tools.appendChild(smallButton(L.size + 'を変更', 'secondary', () => {
+      const next = window.prompt(L.size + 'を入力してください。', diameter.size);
       if (next == null) return;
       diameter.size = next.trim();
       renderCaliberUI();
       saveAppState();
     }));
-    tools.appendChild(smallButton('この外径を削除', 'danger', () => {
-      if (!window.confirm('外径 φ' + (diameter.size || '?') + ' の出荷データをすべて削除します。')) return;
-      customer.diameters.splice(activeDiameterIndex, 1);
-      activeDiameterIndex = Math.max(0, activeDiameterIndex - 1);
+    tools.appendChild(smallButton('この' + L.size + 'を削除', 'danger', () => {
+      if (!window.confirm(L.size + ' ' + sizeText(diameter.size) + ' のデータをすべて削除します。')) return;
+      customer.diameters.splice(idx.diameter, 1);
+      idx.diameter = Math.max(0, idx.diameter - 1);
       renderCaliberUI();
       saveAppState();
     }));
@@ -2277,9 +2099,12 @@
 
   function openCaliberDateCalendar(diameter, length, defaultQty) {
     const customer = activeCustomer();
+    const profile = tabProfile();
+    const L = profile.labels;
+    const sizeText = withUnit(diameter.size || '?', profile.units.size);
     openCalendarModal({
-      title: '出荷日をまとめて追加： ' + (customer && customer.name ? customer.name + ' / ' : '') +
-        'φ' + (diameter.size || '?') + (length ? ' / 長さ ' + length : ''),
+      title: L.date + 'をまとめて追加： ' + (customer && customer.name ? customer.name + ' / ' : '') +
+        sizeText + (length ? ' / ' + L.item + ' ' + length : ''),
       fields: [{ key: 'qty', label: '数量（選択した日にまとめて設定）', placeholder: '例: 50', numeric: true, value: defaultQty || '' }],
       registered: caliberGroupDates(diameter, length),
       initialMonth: parseMonthValue(document.getElementById('caliberStartMonth').value),
@@ -2287,7 +2112,7 @@
         addCaliberDates(diameter, length, dates, values.qty || '');
         renderCaliberUI();
         saveAppState();
-        showStatus('φ' + (diameter.size || '?') + ' 長さ' + (length || '未設定') + ' に ' + dates.length + '件追加しました。');
+        showStatus(sizeText + ' ' + L.item + (length || '未設定') + ' に ' + dates.length + '件追加しました。');
         return caliberGroupDates(diameter, length);
       }
     });
@@ -2299,7 +2124,7 @@
     if (!dated.length) {
       const empty = document.createElement('span');
       empty.className = 'ship-empty';
-      empty.textContent = '出荷日なし（「＋出荷日」から追加）';
+      empty.textContent = tabProfile().labels.date + 'なし（「＋' + tabProfile().labels.date + '」から追加）';
       box.appendChild(empty);
       return;
     }
@@ -2348,13 +2173,16 @@
     });
     if (!hasDiameter) return;
 
+    const L = tabProfile().labels;
     caliberGroups(diameter).forEach((group, index) => {
       const tr = document.createElement('tr');
       tr.innerHTML = '<td class="caliber-index">' + (index + 1) + '</td>' +
-        '<td><input class="caliber-length" inputmode="decimal" placeholder="長さ"></td>' +
+        '<td><input class="caliber-length" inputmode="decimal"></td>' +
         '<td><div class="ship-entries"></div></td>' +
-        '<td><button type="button" class="secondary caliber-add-date">＋出荷日</button></td>' +
+        '<td><button type="button" class="secondary caliber-add-date"></button></td>' +
         '<td><button type="button" class="danger caliber-del">×</button></td>';
+      tr.querySelector('.caliber-length').placeholder = L.item;
+      tr.querySelector('.caliber-add-date').textContent = '＋' + L.date;
 
       const lengthInput = tr.querySelector('.caliber-length');
       lengthInput.value = group.length;
@@ -2373,7 +2201,7 @@
       });
       tr.querySelector('.caliber-del').addEventListener('click', () => {
         if (group.items.some(i => i.date) &&
-            !window.confirm('長さ ' + (group.length || '未設定') + ' の出荷（' + group.items.filter(i => i.date).length + '件）をすべて削除します。')) return;
+            !window.confirm(L.item + ' ' + (group.length || '未設定') + ' のデータ（' + group.items.filter(i => i.date).length + '件）をすべて削除します。')) return;
         group.items.forEach(item => {
           const pos = diameter.items.indexOf(item);
           if (pos >= 0) diameter.items.splice(pos, 1);
@@ -2389,8 +2217,12 @@
   function refreshCaliberCustomerSelect() {
     const select = document.getElementById('caliberCustomer');
     const keep = select.value;
-    select.innerHTML = '<option value="">全取引先</option>';
-    caliberData.forEach(customer => {
+    select.innerHTML = '';
+    const all = document.createElement('option');
+    all.value = '';
+    all.textContent = '全' + tabProfile().labels.group;
+    select.appendChild(all);
+    tabData().forEach(customer => {
       if (!customer.name) return;
       const opt = document.createElement('option');
       opt.value = customer.name;
@@ -2402,7 +2234,7 @@
 
   function getDisplayMode() {
     const value = document.getElementById('displayMode').value;
-    return ['monthly', 'shipping', 'caliber'].indexOf(value) >= 0 ? value : 'daily';
+    return ['monthly', 'caliber', 'generic'].indexOf(value) >= 0 ? value : 'daily';
   }
 
   function updateDisplayModeUI() {
@@ -2414,10 +2246,8 @@
     if (mode === 'monthly' && !maintenanceTbody.querySelector('tr')) {
       addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
     }
-    if (mode === 'shipping') {
-      if (!shipTbody.querySelector('tr')) addShipRow();
-      syncCustomers();
-    }
+    // 出荷数量表と汎用集計表は同じ画面を共用するので、切り替えたら中身を描き直す
+    if (mode === 'caliber' || mode === 'generic') renderCaliberUI();
     updatePrintFit();
   }
 
@@ -2577,207 +2407,6 @@
     showStatus('月次スケジュールを表示: ' + tasks.length + '件 / ' + horizonMonths + 'か月');
   }
 
-  /* ===== 出荷（数量集計）出力 ===== */
-  function buildShippingDays(startText, endText, skipWeekend, holidaySet) {
-    if (!startText || !endText) throw new Error('期間の開始日と終了日を入力してください。');
-    const start = new Date(startText);
-    const end = new Date(endText);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw new Error('期間の日付が不正です。');
-    if (end < start) throw new Error('終了日は開始日以降にしてください。');
-    const days = [];
-    const cur = new Date(start);
-    let guard = 0;
-    while (cur <= end && guard < 800) {
-      if (!skipWeekend || isWorkingDay(cur, true, holidaySet)) days.push(new Date(cur));
-      cur.setDate(cur.getDate() + 1);
-      guard += 1;
-    }
-    if (!days.length) throw new Error('表示できる日がありません。期間や除外設定を確認してください。');
-    if (days.length > 400) throw new Error('期間が長すぎます（最大400日）。期間を短くしてください。');
-    return days;
-  }
-
-  function countShippingDays() {
-    try {
-      return buildShippingDays(
-        document.getElementById('shipStart').value,
-        document.getElementById('shipEnd').value,
-        document.getElementById('shipSkipWeekend').checked,
-        parseHolidaySet()
-      ).length;
-    } catch (e) {
-      return 0;
-    }
-  }
-
-  // 同じ品名を1行にまとめる。取引先が非表示のものは除外する。
-  function buildShippingGroups(shipments, customers) {
-    const groups = [];
-    const map = new Map();
-    shipments.forEach((shipment, index) => {
-      const style = customers[shipment.customer];
-      if (shipment.customer && style && style.visible === false) return;
-      const key = shipment.product ? 'product:' + shipment.product : 'index:' + index;
-      if (!map.has(key)) {
-        const group = { product: shipment.product, customers: [], entries: [] };
-        map.set(key, group);
-        groups.push(group);
-      }
-      const group = map.get(key);
-      if (shipment.customer && group.customers.indexOf(shipment.customer) < 0) group.customers.push(shipment.customer);
-      shipment.entries.forEach(entry => {
-        if (!entry.date) return;
-        group.entries.push({ date: entry.date, qty: entry.qty, customer: shipment.customer });
-      });
-    });
-    return groups;
-  }
-
-  // 数値として扱える場合は合計、そうでなければ「/」区切りで併記する
-  function sumQuantities(list) {
-    const texts = list.map(e => String(e.qty == null ? '' : e.qty).trim());
-    const filled = texts.filter(Boolean);
-    if (!filled.length) return '';
-    const numbers = filled.map(t => Number(t.replace(/,/g, '')));
-    if (numbers.every(n => Number.isFinite(n))) {
-      const total = numbers.reduce((a, b) => a + b, 0);
-      return String(Math.round(total * 1000) / 1000);
-    }
-    return filled.join('/');
-  }
-
-  function buildShippingMatrixTable(daySlice, groups, customers, labelMode) {
-    const sliceSet = new Set(daySlice.map(toISO));
-    const table = document.createElement('table');
-    table.className = 'matrix';
-
-    const thead = document.createElement('thead');
-    const rDate = document.createElement('tr');
-    rDate.innerHTML = '<th class="left-col">品名</th><th class="qty-col">取引先</th><th class="due-col">注文件数</th>';
-    daySlice.forEach(d => {
-      const th = document.createElement('th');
-      th.textContent = dateLabel(d);
-      rDate.appendChild(th);
-    });
-    const rWeek = document.createElement('tr');
-    rWeek.innerHTML = '<th class="left-col">曜日</th><th class="qty-col"></th><th class="due-col"></th>';
-    daySlice.forEach(d => {
-      const th = document.createElement('th');
-      th.textContent = weekdayLabel(d);
-      rWeek.appendChild(th);
-    });
-    thead.appendChild(rDate);
-    thead.appendChild(rWeek);
-    table.appendChild(thead);
-
-    const tbody = document.createElement('tbody');
-    groups.forEach(group => {
-      const tr = document.createElement('tr');
-
-      const nameCell = document.createElement('td');
-      nameCell.className = 'left-col';
-      nameCell.textContent = group.product || '';
-      tr.appendChild(nameCell);
-
-      const custCell = document.createElement('td');
-      custCell.className = 'qty-col';
-      custCell.textContent = group.customers.join(' / ');
-      custCell.title = group.customers.join('\n');
-      tr.appendChild(custCell);
-
-      const countCell = document.createElement('td');
-      countCell.className = 'due-col';
-      const inRange = group.entries.filter(e => sliceSet.has(e.date));
-      countCell.textContent = inRange.length ? inRange.length + '件' : '';
-      countCell.title = '表示期間内 ' + inRange.length + '件 / 登録全体 ' + group.entries.length + '件';
-      tr.appendChild(countCell);
-
-      daySlice.forEach(day => {
-        const iso = toISO(day);
-        const td = document.createElement('td');
-        const hits = group.entries.filter(e => e.date === iso);
-        if (hits.length) {
-          const customerName = hits[0].customer;
-          const style = customers[customerName] || { color: '#60a5fa', fill: 'solid' };
-          const total = sumQuantities(hits);
-          decorateCell(td, {
-            name: hits.map(h => h.customer).filter(Boolean).join('/') || '',
-            color: style.color,
-            fill: style.fill,
-            label: labelMode
-          }, total, hits.length > 1 ? hits.length + '件' : '');
-          if (hits.length > 1) {
-            td.title = iso + '\n' + hits.map(h => (h.customer || '取引先なし') + ' : ' + (h.qty || '-')).join('\n') +
-              '\n合計 ' + total;
-          } else {
-            td.title = iso + ' / ' + (customerName || '取引先なし') + ' / 数量 ' + (hits[0].qty || '-');
-          }
-        }
-        tr.appendChild(td);
-      });
-      tbody.appendChild(tr);
-    });
-
-    table.appendChild(tbody);
-    return table;
-  }
-
-  function generateShipping() {
-    const holidaySet = parseHolidaySet();
-    const days = buildShippingDays(
-      document.getElementById('shipStart').value,
-      document.getElementById('shipEnd').value,
-      document.getElementById('shipSkipWeekend').checked,
-      holidaySet
-    );
-    const shipments = collectShipmentsForState();
-    if (!shipments.length) throw new Error('出荷データを1行以上追加してください。');
-    const customers = syncCustomers();
-    const groups = buildShippingGroups(shipments, customers);
-    if (!groups.length) throw new Error('表示できるデータがありません。取引先の表示設定を確認してください。');
-
-    const labelMode = document.getElementById('shipCellLabel').value;
-    const wrapDays = Number(document.getElementById('printWrapDays').value) || 0;
-    const dayChunks = chunkList(days, wrapDays);
-
-    const stack = document.createElement('div');
-    stack.className = 'matrix-stack';
-    dayChunks.forEach(slice => stack.appendChild(buildShippingMatrixTable(slice, groups, customers, labelMode)));
-    resultEl.innerHTML = '';
-    resultEl.appendChild(stack);
-
-    const sliceSet = new Set(days.map(toISO));
-    let inRange = 0;
-    let outOfRange = 0;
-    groups.forEach(g => g.entries.forEach(e => { if (sliceSet.has(e.date)) inRange += 1; else outOfRange += 1; }));
-    const hiddenCount = Object.keys(customers).filter(name => customers[name].visible === false).length;
-    const shown = Object.keys(customers).filter(name => customers[name].visible !== false);
-    setResultTitle(hiddenCount ? '取引先: ' + (shown.join(' / ') || 'なし') : '全取引先');
-    showStatus('出荷一覧を表示: ' + groups.length + '品目 / ' + days.length + '日 / 期間内 ' + inRange + '件' +
-      (outOfRange ? '（期間外 ' + outOfRange + '件は非表示）' : '') +
-      (hiddenCount ? ' ／ 非表示の取引先 ' + hiddenCount + '件' : ''));
-  }
-
-  function sortShipmentsByDate() {
-    const rows = [].slice.call(shipTbody.querySelectorAll('tr')).map((tr, index) => {
-      const entries = getShipEntries(tr);
-      return { tr, index, time: entries.length ? new Date(entries[0].date).getTime() : Infinity };
-    });
-    const dated = rows.filter(r => Number.isFinite(r.time)).length;
-    rows.sort((a, b) => (a.time - b.time) || (a.index - b.index));
-    rows.forEach(r => shipTbody.appendChild(r.tr));
-    refreshIndices(shipTbody, '.ship-index');
-    saveAppState();
-    showStatus('最初の出荷日が早い順に並べ替えました（出荷日あり ' + dated + '行 / なし ' + (rows.length - dated) + '行は末尾）。');
-  }
-
-  function setShipRange(start, end) {
-    document.getElementById('shipStart').value = toISO(start);
-    document.getElementById('shipEnd').value = toISO(end);
-    saveAppState();
-    updatePrintFit();
-  }
-
   /* ===== 外径別 出荷数量表 出力 ===== */
   function chunkDaysByMonth(days) {
     const chunks = [];
@@ -2812,7 +2441,7 @@
   // 表示条件に合う出荷を、日付→外径ごとに集める
   function collectCaliberEntries(rangeSet, customerFilter) {
     const entries = [];
-    caliberData.forEach(customer => {
+    tabData().forEach(customer => {
       if (customerFilter && customer.name !== customerFilter) return;
       customer.diameters.forEach(diameter => {
         diameter.items.forEach(item => {
@@ -2842,7 +2471,9 @@
     return Number.isFinite(n) ? n : Number.MAX_SAFE_INTEGER;
   }
 
-  function buildCaliberTable(days, entries, maxCols, showEmptyDays, holidaySet, unit) {
+  function buildCaliberTable(days, entries, maxCols, showEmptyDays, holidaySet, profile) {
+    const L = profile.labels;
+    const U = profile.units;
     // 外径ごとの出荷数量を集計し、多い順に上位を列にする（残りは「その他」列）
     const totals = new Map();
     entries.forEach(e => {
@@ -2892,7 +2523,7 @@
     head.innerHTML = '<th class="cal-date-col">日付</th><th class="cal-total-col">合計</th>';
     mainSizes.forEach(size => {
       const th = document.createElement('th');
-      th.textContent = 'φ' + (size || '?');
+      th.textContent = withUnit(size || '?', U.size);
       head.appendChild(th);
     });
     if (hasOther) {
@@ -2916,11 +2547,12 @@
         chip.style.color = contrastText(color);
       }
       const parts = [];
-      if (withSize) parts.push('φ' + (entry.size || '?') + ' ');
-      parts.push((entry.length || '?') + 'L-' + (entry.qty || '0') + unit);
+      if (withSize) parts.push(withUnit(entry.size || '?', U.size) + ' ');
+      parts.push(withUnit(entry.length || '?', U.item) + '-' + withUnit(entry.qty || '0', U.qty));
       chip.textContent = parts.join('');
-      chip.title = entry.date + ' / ' + (entry.customer || '取引先なし') + ' / φ' + (entry.size || '?') +
-        ' / 長さ ' + (entry.length || '-') + ' / 数量 ' + (entry.qty || '-');
+      chip.title = entry.date + ' / ' + (entry.customer || L.group + 'なし') +
+        ' / ' + L.size + ' ' + withUnit(entry.size || '?', U.size) +
+        ' / ' + L.item + ' ' + (entry.length || '-') + ' / 数量 ' + (entry.qty || '-');
       return chip;
     };
 
@@ -2953,7 +2585,7 @@
       const totalCell = document.createElement('td');
       totalCell.className = 'cal-total-col';
       const dayTotal = dayEntries.reduce((sum, e) => sum + qtyNumber(e.qty), 0);
-      totalCell.textContent = dayTotal ? dayTotal + unit : '';
+      totalCell.textContent = dayTotal ? withUnit(dayTotal, U.qty) : '';
       totalCell.title = dayEntries.length + '件';
       tr.appendChild(totalCell);
 
@@ -2982,21 +2614,21 @@
       totalRow.appendChild(labelCell);
       const totalCell = document.createElement('td');
       totalCell.className = 'cal-total-col';
-      totalCell.textContent = grandTotal ? grandTotal + unit : '';
+      totalCell.textContent = grandTotal ? withUnit(grandTotal, U.qty) : '';
       totalCell.title = '表示期間の合計';
       totalRow.appendChild(totalCell);
       mainSizes.forEach(size => {
         const td = document.createElement('td');
         const value = colTotals.get(size) || 0;
-        td.textContent = value ? value + unit : '';
-        td.title = 'φ' + (size || '?') + ' の月合計';
+        td.textContent = value ? withUnit(value, U.qty) : '';
+        td.title = withUnit(size || '?', U.size) + ' の月合計';
         totalRow.appendChild(td);
       });
       if (hasOther) {
         const td = document.createElement('td');
         const value = colTotals.get('__other__') || 0;
-        td.textContent = value ? value + unit : '';
-        td.title = 'その他の外径の月合計';
+        td.textContent = value ? withUnit(value, U.qty) : '';
+        td.title = 'その他の' + L.size + 'の月合計';
         totalRow.appendChild(td);
       }
       tfoot.appendChild(totalRow);
@@ -3016,16 +2648,17 @@
     const maxCols = clampNum(document.getElementById('caliberMaxCols').value, 1, 40, 12);
     const showEmptyDays = document.getElementById('caliberShowEmptyDays').checked;
     const skipHolidays = document.getElementById('caliberSkipHolidays').checked;
-    const unit = '本';
+    const profile = tabProfile();
+    const L = profile.labels;
 
     if (!entries.length) {
       resultEl.innerHTML = '';
       const note = document.createElement('p');
       note.className = 'empty-note';
-      note.textContent = '表示期間内に出荷データがありません。期間や取引先の条件を確認してください。';
+      note.textContent = '表示期間内にデータがありません。期間や' + L.group + 'の条件を確認してください。';
       resultEl.appendChild(note);
-      setResultTitle(customerFilter ? '取引先: ' + customerFilter : '全取引先');
-      showStatus('表示期間内に出荷データがありません。', true);
+      setResultTitle(customerFilter ? L.group + ': ' + customerFilter : '全' + L.group);
+      showStatus('表示期間内にデータがありません。', true);
       return;
     }
 
@@ -3043,7 +2676,7 @@
     if (!displayDays.length) throw new Error('表示できる日がありません。休日の設定を確認してください。');
 
     // 月ごとに表を分ける（印刷時は月ごとに改ページ）
-    const customerLabel = customerFilter ? '取引先: ' + customerFilter : '全取引先';
+    const customerLabel = customerFilter ? L.group + ': ' + customerFilter : '全' + L.group;
     const stack = document.createElement('div');
     stack.className = 'matrix-stack month-pages';
     let shownDays = 0;
@@ -3054,7 +2687,7 @@
     chunkDaysByMonth(displayDays).forEach(chunk => {
       const chunkDates = new Set(chunk.days.map(toISO));
       const monthEntries = entries.filter(e => chunkDates.has(e.date));
-      const built = buildCaliberTable(chunk.days, monthEntries, maxCols, showEmptyDays, holidaySet, unit);
+      const built = buildCaliberTable(chunk.days, monthEntries, maxCols, showEmptyDays, holidaySet, profile);
       if (!built.shownDays) return;
 
       const block = document.createElement('div');
@@ -3078,10 +2711,10 @@
     applyCaliberRowStretch();
 
     const totalQty = entries.reduce((sum, e) => sum + qtyNumber(e.qty), 0);
-    showStatus('出荷数量表を表示: ' + shownMonths + 'ヶ月（月ごとに改ページ） / ' + shownDays + '日 / 外径' + sizeCount + '種' +
+    showStatus(profile.title + 'を表示: ' + shownMonths + 'ヶ月（月ごとに改ページ） / ' + shownDays + '日 / ' + L.size + sizeCount + '種' +
       (otherCount ? '（その他 ' + otherCount + '種）' : '') +
-      ' / ' + entries.length + '件 / 合計 ' + totalQty + unit +
-      (keptHolidays ? ' ／ 出荷がある休日 ' + keptHolidays + '日は表示' : '') +
+      ' / ' + entries.length + '件 / 合計 ' + withUnit(totalQty, profile.units.qty) +
+      (keptHolidays ? ' ／ データがある休日 ' + keptHolidays + '日は表示' : '') +
       ' ／ ' + customerLabel);
   }
 
@@ -3122,7 +2755,8 @@
     });
     renderCaliberUI();
     saveAppState();
-    showStatus('長さの短い順に並べ替えました（出荷日は各行の中で日付順に並びます）。');
+    const L = tabProfile().labels;
+    showStatus(L.item + 'の小さい順に並べ替えました（' + L.date + 'は各行の中で日付順に並びます）。');
   }
 
   /* ===== 日次出力 ===== */
@@ -3339,11 +2973,7 @@
       generateMonthly();
       return;
     }
-    if (mode === 'shipping') {
-      generateShipping();
-      return;
-    }
-    if (mode === 'caliber') {
+    if (mode === 'caliber' || mode === 'generic') {
       generateCaliber();
       return;
     }
@@ -3379,6 +3009,47 @@
     showStatus('日次スケジュールを表示: ' + orders.length + '件 / ' + horizon + '営業日');
   }
 
+  /* ===== セクションの折りたたみ ===== */
+  function setCardCollapsed(card, collapsed) {
+    card.classList.toggle('collapsed', collapsed);
+    const h2 = card.querySelector('h2');
+    if (h2) h2.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+
+  function setupCollapsibleCards() {
+    [].slice.call(document.querySelectorAll('.card[data-collapse-key]')).forEach(card => {
+      const h2 = card.querySelector('h2');
+      if (!h2) return;
+      h2.classList.add('collapsible');
+      h2.setAttribute('role', 'button');
+      h2.setAttribute('tabindex', '0');
+      h2.title = 'クリックで開閉';
+      const toggle = () => {
+        setCardCollapsed(card, !card.classList.contains('collapsed'));
+        saveAppState();
+      };
+      h2.addEventListener('click', toggle);
+      h2.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        toggle();
+      });
+      setCardCollapsed(card, false);
+    });
+  }
+
+  function collapsedCardKeys() {
+    return [].slice.call(document.querySelectorAll('.card[data-collapse-key].collapsed'))
+      .map(card => card.dataset.collapseKey);
+  }
+
+  function applyCollapsedCardKeys(keys) {
+    const set = new Set(Array.isArray(keys) ? keys.map(String) : []);
+    [].slice.call(document.querySelectorAll('.card[data-collapse-key]')).forEach(card => {
+      setCardCollapsed(card, set.has(card.dataset.collapseKey));
+    });
+  }
+
   /* ===== 保存・復元 ===== */
   function getSettingsState() {
     return {
@@ -3402,10 +3073,6 @@
       printWrapDays: document.getElementById('printWrapDays').value,
       printWrapMonths: document.getElementById('printWrapMonths').value,
       printPreview: document.getElementById('printPreview').checked,
-      shipStart: document.getElementById('shipStart').value,
-      shipEnd: document.getElementById('shipEnd').value,
-      shipSkipWeekend: document.getElementById('shipSkipWeekend').checked,
-      shipCellLabel: document.getElementById('shipCellLabel').value,
       printStackPerPage: document.getElementById('printStackPerPage').checked,
       caliberStartMonth: document.getElementById('caliberStartMonth').value,
       caliberMonths: document.getElementById('caliberMonths').value,
@@ -3413,7 +3080,17 @@
       caliberMaxCols: document.getElementById('caliberMaxCols').value,
       caliberShowEmptyDays: document.getElementById('caliberShowEmptyDays').checked,
       caliberSkipHolidays: document.getElementById('caliberSkipHolidays').checked,
-      caliberStretchRows: document.getElementById('caliberStretchRows').checked
+      caliberStretchRows: document.getElementById('caliberStretchRows').checked,
+      genericGroupLabel: document.getElementById('genericGroupLabel').value,
+      genericSizeLabel: document.getElementById('genericSizeLabel').value,
+      genericItemLabel: document.getElementById('genericItemLabel').value,
+      genericSizeUnit: document.getElementById('genericSizeUnit').value,
+      genericSizeUnitPos: document.getElementById('genericSizeUnitPos').value,
+      genericItemUnit: document.getElementById('genericItemUnit').value,
+      genericItemUnitPos: document.getElementById('genericItemUnitPos').value,
+      genericQtyUnit: document.getElementById('genericQtyUnit').value,
+      genericQtyUnitPos: document.getElementById('genericQtyUnitPos').value,
+      collapsedCards: collapsedCardKeys()
     };
   }
 
@@ -3423,9 +3100,8 @@
       steps: collectStepsSafe(),
       orders: collectOrdersForState(),
       maintenanceTasks: collectMaintenanceTasksForState(),
-      shipments: collectShipmentsForState(),
-      customers: loadCustomers(),
-      caliberCustomers: caliberData
+      caliberCustomers: caliberData,
+      genericCustomers: genericData
     };
     persistSessionCache();
     updatePrintFit(); // 行数が変わると縦の収まりも変わるため
@@ -3448,8 +3124,12 @@
 
   function applySelect(id, value, fallback) {
     const sel = document.getElementById(id);
+    const has = v => [].slice.call(sel.options).some(opt => opt.value === v);
     const target = String(isBlank(value) ? fallback : value);
-    if ([].slice.call(sel.options).some(opt => opt.value === target)) sel.value = target;
+    // 廃止した選択肢（旧「出荷（数量集計）」モードなど）が入っていた場合は既定値に戻す。
+    // そのままだと前に選ばれていた値が残り、読み込んだJSONと表示がずれる。
+    if (has(target)) sel.value = target;
+    else if (!isBlank(fallback) && has(String(fallback))) sel.value = String(fallback);
   }
 
   function restoreAppState() {
@@ -3461,17 +3141,17 @@
     applyValue('horizonDays', s.horizonDays, '25');
     applySelect('displayMode', s.displayMode, 'daily');
     applyValue('monthlyStartMonth', s.monthlyStartMonth, monthValue(now));
-    const defaultEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
-    applyValue('shipStart', s.shipStart, toISO(now));
-    applyValue('shipEnd', s.shipEnd, toISO(defaultEnd));
-    document.getElementById('shipSkipWeekend').checked = s.shipSkipWeekend === true;
-    applySelect('shipCellLabel', s.shipCellLabel, 'qty');
     applyValue('caliberStartMonth', s.caliberStartMonth, monthValue(now));
     applyValue('caliberMonths', s.caliberMonths, '1');
     applyValue('caliberMaxCols', s.caliberMaxCols, '12');
     document.getElementById('caliberShowEmptyDays').checked = s.caliberShowEmptyDays !== false;
     document.getElementById('caliberSkipHolidays').checked = s.caliberSkipHolidays === true;
     document.getElementById('caliberStretchRows').checked = s.caliberStretchRows !== false;
+    // 汎用集計表の項目名・単位（単位は空欄も正しい設定なので、未定義のときだけ既定値を入れる）
+    Object.keys(GENERIC_DEFAULTS).forEach(id => {
+      const el = document.getElementById(id);
+      el.value = s[id] == null ? GENERIC_DEFAULTS[id] : String(s[id]);
+    });
     document.getElementById('printStackPerPage').checked = s.printStackPerPage === true;
     applyValue('horizonMonths', s.horizonMonths, '24');
     document.getElementById('skipWeekend').checked = s.skipWeekend !== false;
@@ -3495,6 +3175,8 @@
     applySelect('printWrapMonths', s.printWrapMonths, '12');
     document.getElementById('printPreview').checked = s.printPreview === true;
 
+    applyCollapsedCardKeys(s.collapsedCards);
+
     if (Array.isArray(state.steps) && state.steps.length) {
       stepsTbody.innerHTML = '';
       state.steps.forEach(addStepRow);
@@ -3509,14 +3191,12 @@
     if (Array.isArray(state.maintenanceTasks) && state.maintenanceTasks.length) {
       state.maintenanceTasks.forEach(addMaintenanceTaskRow);
     }
-    shipTbody.innerHTML = '';
-    if (Array.isArray(state.shipments) && state.shipments.length) {
-      state.shipments.forEach(shipment => addShipRow(shipment));
-    }
-    syncCustomers();
     caliberData = normalizeCaliberData(state.caliberCustomers);
-    activeCustomerIndex = 0;
-    activeDiameterIndex = 0;
+    genericData = normalizeCaliberData(state.genericCustomers);
+    tabModeState.caliber.customer = 0;
+    tabModeState.caliber.diameter = 0;
+    tabModeState.generic.customer = 0;
+    tabModeState.generic.diameter = 0;
     renderCaliberUI();
     applySelect('caliberCustomer', s.caliberCustomer, '');
     updateDisplayModeUI();
@@ -3556,9 +3236,8 @@
         steps: Array.isArray(rawState.steps) ? rawState.steps.map(normalizeStep) : [],
         orders: Array.isArray(rawState.orders) ? rawState.orders.map(normalizeOrder) : [],
         maintenanceTasks: Array.isArray(rawState.maintenanceTasks) ? rawState.maintenanceTasks.map(normalizeMaintenanceTask) : [],
-        shipments: Array.isArray(rawState.shipments) ? rawState.shipments.map(normalizeShipment) : [],
-        customers: normalizeCustomerMap(rawState.customers),
-        caliberCustomers: normalizeCaliberData(rawState.caliberCustomers)
+        caliberCustomers: normalizeCaliberData(rawState.caliberCustomers),
+        genericCustomers: normalizeCaliberData(rawState.genericCustomers)
       }
     };
   }
@@ -3607,8 +3286,6 @@
         applyPrintSettings();
         if (!ordersTbody.querySelector('tr')) addOrderRow({ patternName: selectedName || '標準' });
         if (!maintenanceTbody.querySelector('tr')) addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
-        if (!shipTbody.querySelector('tr')) addShipRow();
-        syncCustomers();
         updateDisplayModeUI();
         saveAppState();
         showStatus(isLegacy
@@ -3683,44 +3360,6 @@
     saveAppState();
   });
   document.getElementById('sortMaintenanceTasks').addEventListener('click', sortMaintenanceByStartMonth);
-
-  document.getElementById('addShip').addEventListener('click', () => { addShipRow(); saveAppState(); });
-  document.getElementById('sortShip').addEventListener('click', sortShipmentsByDate);
-  document.getElementById('clearShip').addEventListener('click', () => {
-    if (!window.confirm('出荷データをすべて削除します。本当にいいですか？')) return;
-    shipTbody.innerHTML = '';
-    addShipRow();
-    syncCustomers();
-    showStatus('出荷データをクリアしました。');
-    saveAppState();
-  });
-  document.getElementById('showAllCustomers').addEventListener('click', () => setAllCustomersVisible(true));
-  document.getElementById('hideAllCustomers').addEventListener('click', () => setAllCustomersVisible(false));
-  document.getElementById('shipCellLabel').addEventListener('change', saveAppState);
-  ['shipStart', 'shipEnd'].forEach(id => {
-    document.getElementById(id).addEventListener('change', () => { saveAppState(); updatePrintFit(); });
-  });
-  document.getElementById('shipSkipWeekend').addEventListener('change', () => { saveAppState(); updatePrintFit(); });
-  document.getElementById('shipRangeThisMonth').addEventListener('click', () => {
-    const now = new Date();
-    setShipRange(new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() + 1, 0));
-  });
-  document.getElementById('shipRangeNextMonth').addEventListener('click', () => {
-    const now = new Date();
-    setShipRange(new Date(now.getFullYear(), now.getMonth() + 1, 1), new Date(now.getFullYear(), now.getMonth() + 2, 0));
-  });
-  document.getElementById('shipRange30').addEventListener('click', () => {
-    const now = new Date();
-    setShipRange(now, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30));
-  });
-  document.getElementById('shipRangeAll').addEventListener('click', () => {
-    const dates = [];
-    collectShipmentsForState().forEach(s => s.entries.forEach(e => { if (e.date) dates.push(e.date); }));
-    if (!dates.length) return showStatus('出荷日が登録されていません。', true);
-    dates.sort();
-    setShipRange(new Date(dates[0]), new Date(dates[dates.length - 1]));
-    showStatus('登録済みの出荷日全体（' + dates[0] + ' 〜 ' + dates[dates.length - 1] + '）を表示範囲にしました。');
-  });
 
   document.getElementById('calPrev').addEventListener('click', () => {
     calendarMonth = addMonths(calendarMonth, -1);
@@ -3800,9 +3439,10 @@
 
   document.getElementById('caliberAddItem').addEventListener('click', () => {
     const diameter = activeDiameter();
-    if (!diameter) return showStatus('先に取引先と外径のタブを作成してください。', true);
+    const L = tabProfile().labels;
+    if (!diameter) return showStatus('先に' + L.group + 'と' + L.size + 'のタブを作成してください。', true);
     if (caliberGroups(diameter).some(group => !group.length)) {
-      showStatus('長さが未入力の行があります。先にそこへ長さを入力してください。', true);
+      showStatus(L.item + 'が未入力の行があります。先にそこへ' + L.item + 'を入力してください。', true);
       const empty = document.querySelector('#caliberItemsTable tbody .caliber-length[value=""]') ||
         [].slice.call(document.querySelectorAll('#caliberItemsTable tbody .caliber-length')).filter(i => !i.value)[0];
       if (empty) empty.focus();
@@ -3816,11 +3456,14 @@
   document.getElementById('caliberAddByCalendar').addEventListener('click', () => {
     const customer = activeCustomer();
     const diameter = activeDiameter();
-    if (!diameter) return showStatus('先に取引先と外径のタブを作成してください。', true);
+    const profile = tabProfile();
+    const L = profile.labels;
+    if (!diameter) return showStatus('先に' + L.group + 'と' + L.size + 'のタブを作成してください。', true);
+    const sizeText = withUnit(diameter.size || '?', profile.units.size);
     openCalendarModal({
-      title: '長さ＋出荷日をまとめて追加： ' + (customer.name || '(名称なし)') + ' / φ' + (diameter.size || '?'),
+      title: L.item + '＋' + L.date + 'をまとめて追加： ' + (customer.name || '(名称なし)') + ' / ' + sizeText,
       fields: [
-        { key: 'length', label: '長さ (L)', placeholder: '例: 1000', numeric: true },
+        { key: 'length', label: L.item, placeholder: '例: 1000', numeric: true },
         { key: 'qty', label: '数量', placeholder: '例: 50', numeric: true }
       ],
       registered: diameter.items.map(i => i.date).filter(Boolean),
@@ -3829,7 +3472,7 @@
         addCaliberDates(diameter, values.length || '', dates, values.qty || '');
         renderCaliberUI();
         saveAppState();
-        showStatus('φ' + (diameter.size || '?') + ' に ' + dates.length + '件追加しました。');
+        showStatus(sizeText + ' に ' + dates.length + '件追加しました。');
         return diameter.items.map(i => i.date).filter(Boolean);
       }
     });
@@ -3841,6 +3484,20 @@
   document.getElementById('caliberShowEmptyDays').addEventListener('change', saveAppState);
   document.getElementById('caliberSkipHolidays').addEventListener('change', saveAppState);
   document.getElementById('caliberStretchRows').addEventListener('change', () => { applyCaliberRowStretch(); saveAppState(); });
+
+  // 汎用集計表の項目名・単位（変えたら入力画面の呼び名も即座に追従させる）
+  const GENERIC_FIELD_IDS = Object.keys(GENERIC_DEFAULTS);
+  GENERIC_FIELD_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => { applyTabModeLabels(); saveAppState(); });
+    el.addEventListener('change', () => { renderCaliberUI(); saveAppState(); });
+  });
+  document.getElementById('genericResetLabels').addEventListener('click', () => {
+    GENERIC_FIELD_IDS.forEach(id => { document.getElementById(id).value = GENERIC_DEFAULTS[id]; });
+    renderCaliberUI();
+    saveAppState();
+    showStatus('項目名・単位を既定値に戻しました。');
+  });
   document.getElementById('holidayPicker').addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); addHolidayFromPicker(); }
   });
@@ -3882,6 +3539,7 @@
   document.getElementById('caliberStartMonth').value = monthValue(today);
 
   buildColorPresetGrid();
+  setupCollapsibleCards();
   const restoredFromSession = restoreSessionCache();
 
   const defaultMap = loadPatterns();
@@ -3897,7 +3555,6 @@
   applyPrintSettings();
   if (!ordersTbody.querySelector('tr')) addOrderRow({ patternName: '標準' });
   if (!maintenanceTbody.querySelector('tr')) addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
-  if (!shipTbody.querySelector('tr')) addShipRow();
   // syncCustomers / renderCaliberUI / updateDisplayModeUI は restoreAppState 内で実行済み
   saveAppState();
   if (restoredFromSession) showStatus('ページ再読込のため一時キャッシュを復元しました。確定保存はJSON保存を使ってください。');
