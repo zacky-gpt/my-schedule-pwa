@@ -465,6 +465,12 @@
       <button id="exportJson" class="secondary">JSON保存</button>
       <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;">
     </div>
+    <div class="row" style="margin-top:8px;">
+      <div>
+        <label for="jsonFileName">JSON保存のファイル名（空欄なら日時から自動で付けます）</label>
+        <input id="jsonFileName" placeholder="例: 出荷数量表_2026年8月　／　拡張子 .json は自動で付きます">
+      </div>
+    </div>
     <div class="fit-note" id="printFit"></div>
     <div class="status" id="status"></div>
 
@@ -3090,7 +3096,8 @@
       genericItemUnitPos: document.getElementById('genericItemUnitPos').value,
       genericQtyUnit: document.getElementById('genericQtyUnit').value,
       genericQtyUnitPos: document.getElementById('genericQtyUnitPos').value,
-      collapsedCards: collapsedCardKeys()
+      collapsedCards: collapsedCardKeys(),
+      jsonFileName: document.getElementById('jsonFileName').value
     };
   }
 
@@ -3176,6 +3183,7 @@
     document.getElementById('printPreview').checked = s.printPreview === true;
 
     applyCollapsedCardKeys(s.collapsedCards);
+    document.getElementById('jsonFileName').value = s.jsonFileName == null ? '' : String(s.jsonFileName);
 
     if (Array.isArray(state.steps) && state.steps.length) {
       stepsTbody.innerHTML = '';
@@ -3242,6 +3250,26 @@
     };
   }
 
+  // OSがファイル名に使えない文字を落とす。空になったら自動命名にフォールバックする。
+  function sanitizeFileName(name) {
+    return String(name == null ? '' : name)
+      .replace(/[\\/:*?"<>|]/g, '_')
+      .replace(/[\x00-\x1f\x7f]/g, '')
+      .replace(/^[.\s]+/, '')
+      .replace(/[.\s]+$/, '')
+      .slice(0, 120);
+  }
+
+  function defaultJsonFileName() {
+    return 'scheduler-data-' + new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-') + '.json';
+  }
+
+  function resolveJsonFileName() {
+    const typed = sanitizeFileName(document.getElementById('jsonFileName').value);
+    if (!typed) return defaultJsonFileName();
+    return /\.json$/i.test(typed) ? typed : typed + '.json';
+  }
+
   function exportJsonData() {
     saveAppState();
     const payload = {
@@ -3253,12 +3281,13 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'scheduler-data-' + new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-') + '.json';
+    const fileName = resolveJsonFileName();
+    a.download = fileName;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showStatus('JSON保存しました。');
+    showStatus('JSON保存しました: ' + fileName);
   }
 
   function importJsonData(file) {
@@ -3291,6 +3320,9 @@
         showStatus(isLegacy
           ? '旧形式のJSONを読み込みました。数量・塗り方・枠内表示などの新項目は既定値で補完しています。'
           : 'JSON読込しました。');
+        // 次に保存するとき同じ名前を使えるよう、読み込んだファイル名を欄に入れておく
+        document.getElementById('jsonFileName').value = sanitizeFileName(file.name);
+        saveAppState();
       } catch (e) {
         showStatus('JSON読込に失敗しました: ' + e.message, true);
       }
@@ -3392,6 +3424,7 @@
   document.getElementById('importJson').addEventListener('click', () => {
     document.getElementById('jsonFileInput').click();
   });
+  document.getElementById('jsonFileName').addEventListener('input', saveAppState);
   document.getElementById('exportJson').addEventListener('click', () => {
     try { exportJsonData(); } catch (e) { showStatus(e.message, true); }
   });
