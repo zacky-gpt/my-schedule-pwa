@@ -2673,7 +2673,7 @@
       const parts = [];
       if (withSize) parts.push(withUnit(entry.size || '?', U.size) + ' ');
       parts.push(withUnit(entry.length || '?', U.item) + '-' + withUnit(entry.qty || '0', U.qty));
-      if (entry.dueDate) parts.push(' 納期' + shortDateLabel(entry.dueDate));
+      if (entry.dueDate) parts.push(' ' + shortDateLabel(entry.dueDate));
       chip.textContent = parts.join('');
       chip.title = '表示日 ' + entry.date + (entry.shipDate ? ' / 出荷日 ' + entry.shipDate : '') +
         (entry.dueDate ? ' / 納期 ' + entry.dueDate : '') + ' / ' + (entry.customer || L.group + 'なし') +
