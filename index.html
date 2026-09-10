@@ -89,6 +89,20 @@
 
     /* 工程セル（外枠のみ着色） */
     .matrix td.cell-outline { background: #fff; border-width: 2px; border-style: solid; font-weight: 700; }
+    #ordersTable { min-width: 1100px; }
+    .matrix td.cell-completed { position: relative; }
+    .matrix td.cell-completed::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      border: 2px solid #dc2626;
+      background: repeating-linear-gradient(135deg, transparent 0 7px, rgba(220,38,38,.3) 7px 9px);
+      print-color-adjust: exact; -webkit-print-color-adjust: exact;
+    }
+    html[data-print-color='mono'] .matrix td.cell-completed::after {
+      border-color: #111;
+      background: repeating-linear-gradient(135deg, transparent 0 7px, rgba(0,0,0,.25) 7px 9px);
+    }
+    .matrix:not(.matrix-auto) .qty-col { width: var(--print-qty-col); min-width: var(--print-qty-col); max-width: var(--print-qty-col); overflow-wrap: anywhere; }
+    .matrix:not(.matrix-auto) .due-col { width: var(--print-due-col); min-width: var(--print-due-col); max-width: var(--print-due-col); overflow-wrap: anywhere; }
     .cell-qty { display: block; font-weight: 700; }
 
     /* 色プリセット */
@@ -211,6 +225,7 @@
       .print-target h2 { display: none !important; }
       #result { overflow: visible; }
       .matrix { width: auto; }
+      .matrix:not(.matrix-auto) { width: max-content; align-self: flex-start; }
       .matrix:not(.matrix-auto) th, .matrix:not(.matrix-auto) td {
         width: var(--print-cell-width); min-width: var(--print-cell-width); max-width: var(--print-cell-width);
         padding: 1px;
@@ -361,7 +376,7 @@
   <section class="card" data-modes="daily" data-collapse-key="orders">
     <h2>3) 注文登録（複数件）</h2>
     <div class="scroll"><table id="ordersTable">
-      <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th>品名</th><th style="width:110px;">数量</th><th style="width:150px;">出荷日</th><th style="width:110px;">設定</th><th style="width:160px;">作業パターン</th><th style="width:56px;">削除</th></tr></thead>
+      <thead><tr><th style="width:48px;">No</th><th class="reorder-col">並替</th><th>品名</th><th style="width:110px;">数量</th><th style="width:150px;">出荷日</th><th style="width:110px;">設定</th><th style="width:160px;">作業パターン</th><th style="width:180px;">完了工程登録</th><th style="width:56px;">削除</th></tr></thead>
       <tbody></tbody>
     </table></div>
     <div class="row" style="margin-top:8px;">
@@ -369,7 +384,7 @@
       <button id="sortOrders" class="secondary">出荷日順に並べ替え</button>
       <button id="clearOrders" class="danger">注文をクリア</button>
     </div>
-    <p class="hint">品名・数量・出荷日はすべて空欄のままでも出力できます（空行・記入欄として使えます）。「設定」から繰り返し（毎週／第n週／毎月）も指定できます。並べ替えは出荷日の早い順で、繰り返し行は次回予定日、日付なしの行は最後にまとめます。</p>
+    <p class="hint">品名・数量・出荷日はすべて空欄のままでも出力できます（空行・記入欄として使えます）。「完了工程登録」で選んだ工程を含む、それ以前（作業日の早い側）の工程を赤枠・斜線で表示します。「未完了」で解除できます。繰り返し注文では各回に適用されます。「設定」から繰り返し（毎週／第n週／毎月）も指定できます。並べ替えは出荷日の早い順で、繰り返し行は次回予定日、日付なしの行は最後にまとめます。</p>
   </section>
 
   <section class="card hidden" data-modes="monthly" data-collapse-key="maintenance">
@@ -537,6 +552,14 @@
       <div>
         <label for="printLeftCol">品名列の幅 <span class="val" id="printLeftColVal">34mm</span></label>
         <input type="range" id="printLeftCol" min="16" max="80" value="34">
+      </div>
+      <div>
+        <label for="printQtyCol">数量列の幅 <span class="val" id="printQtyColVal">14mm</span></label>
+        <input type="range" id="printQtyCol" min="8" max="60" value="14">
+      </div>
+      <div>
+        <label for="printDueCol">出荷日列の幅（月次はタスク一覧） <span class="val" id="printDueColVal">24mm</span></label>
+        <input type="range" id="printDueCol" min="10" max="80" value="24">
       </div>
       <div>
         <label for="printColorMode">印刷カラー</label>
@@ -942,6 +965,7 @@
       qty: order.qty != null ? String(order.qty) : '',
       dueDate: order.dueDate != null ? String(order.dueDate) : '',
       patternName: order.patternName != null ? String(order.patternName) : '',
+      completedStep: typeof order.completedStep === 'string' ? order.completedStep : '',
       schedule: normalizeOrderSchedule(order.schedule || null)
     };
   }
@@ -966,8 +990,8 @@
       bodyHeight: clampNum(document.getElementById('printBodyHeight').value, 14, 72, 28),
       bodyFontSize: clampNum(document.getElementById('printBodyFontSize').value, 5, 18, 10),
       leftCol: clampNum(document.getElementById('printLeftCol').value, 16, 80, 34),
-      qtyCol: 14,
-      dueCol: 24,
+      qtyCol: clampNum(document.getElementById('printQtyCol').value, 8, 60, 14),
+      dueCol: clampNum(document.getElementById('printDueCol').value, 10, 80, 24),
       colorMode: document.getElementById('printColorMode').value === 'mono' ? 'mono' : 'color',
       wrapDays: Number(document.getElementById('printWrapDays').value) || 0,
       wrapMonths: Number(document.getElementById('printWrapMonths').value) || 0,
@@ -1005,6 +1029,8 @@
     document.getElementById('printBodyHeightVal').textContent = cfg.bodyHeight + 'px';
     document.getElementById('printBodyFontSizeVal').textContent = cfg.bodyFontSize + 'px';
     document.getElementById('printLeftColVal').textContent = cfg.leftCol + 'mm';
+    document.getElementById('printQtyColVal').textContent = cfg.qtyCol + 'mm';
+    document.getElementById('printDueColVal').textContent = cfg.dueCol + 'mm';
     updatePrintFit(cfg);
     applyCaliberRowStretch(); // 用紙や文字サイズを変えたら行の伸ばし方も計算し直す
   }
@@ -1086,7 +1112,7 @@
     const el = document.getElementById('printFit');
     const autoSized = isAutoSizedMode();
     // 内容可変の表では効かない設定を無効化して、迷わないようにする
-    ['autoFitPrint', 'autoFitPrintHeight', 'printCellWidth', 'printHeadHeight', 'printBodyHeight', 'printLeftCol'].forEach(id => {
+    ['autoFitPrint', 'autoFitPrintHeight', 'printCellWidth', 'printHeadHeight', 'printBodyHeight', 'printLeftCol', 'printQtyCol', 'printDueCol'].forEach(id => {
       const control = document.getElementById(id);
       if (control) control.disabled = autoSized;
     });
@@ -1373,6 +1399,7 @@
   }
 
   function renderLegend() {
+    ordersTbody.querySelectorAll('tr').forEach(tr => refreshCompletedStepOptions(tr));
     const legend = document.getElementById('legend');
     const steps = collectStepsSafe();
     legend.innerHTML = '';
@@ -1438,12 +1465,12 @@
   function loadPatternIntoEditor(name, draftSteps) {
     const map = loadPatterns();
     const validName = name && map[name] ? name : (map['標準'] ? '標準' : (Object.keys(map).sort()[0] || ''));
-    refreshPatternSelect(validName);
-    document.getElementById('loadPattern').value = validName;
-    document.getElementById('patternName').value = validName;
     stepsTbody.innerHTML = '';
     const steps = Array.isArray(draftSteps) && draftSteps.length ? draftSteps : (map[validName] || []);
     steps.forEach(addStepRow);
+    refreshPatternSelect(validName);
+    document.getElementById('loadPattern').value = validName;
+    document.getElementById('patternName').value = validName;
     renderLegend();
     return validName;
   }
@@ -1532,6 +1559,7 @@
       '<td><input type="date" class="order-due"></td>' +
       '<td><button type="button" class="secondary order-schedule-btn">固定日</button></td>' +
       '<td><select class="order-pattern"></select></td>' +
+      '<td><select class="order-completed" aria-label="完了工程登録"></select></td>' +
       '<td><button type="button" class="danger del-order">×</button></td>';
 
     tr.querySelector('.order-product').value = data.product;
@@ -1547,13 +1575,15 @@
     tr.querySelector('.order-product').addEventListener('input', saveAppState);
     tr.querySelector('.order-qty').addEventListener('input', saveAppState);
     tr.querySelector('.order-due').addEventListener('change', saveAppState);
-    tr.querySelector('.order-pattern').addEventListener('change', saveAppState);
+    tr.querySelector('.order-pattern').addEventListener('change', () => { refreshCompletedStepOptions(tr, ''); saveAppState(); });
+    tr.querySelector('.order-completed').addEventListener('change', saveAppState);
     tr.querySelector('.order-schedule-btn').addEventListener('click', () => openScheduleModal(tr));
 
     ordersTbody.appendChild(tr);
     setRowSchedule(tr, data.schedule);
     refreshOrderPatternOptions();
     setOrderPatternValue(tr.querySelector('.order-pattern'), data.patternName);
+    refreshCompletedStepOptions(tr, data.completedStep);
     refreshIndices(ordersTbody, '.order-index');
   }
 
@@ -1571,6 +1601,34 @@
     select.value = name;
   }
 
+  // 同名工程も区別し、工程の並べ替えで別名の工程に完了設定が移らないようにする。
+  function completionKeys(steps) {
+    const counts = new Map();
+    return steps.map(step => {
+      const name = normalizeStep(step).name;
+      const count = counts.get(name) || 0;
+      counts.set(name, count + 1);
+      return JSON.stringify([name, count]);
+    });
+  }
+
+  function refreshCompletedStepOptions(tr, requested) {
+    const select = tr.querySelector('.order-completed');
+    const keep = requested === undefined ? select.value : requested;
+    const pattern = tr.querySelector('.order-pattern').value;
+    const draft = collectStepsSafe();
+    const steps = pattern === document.getElementById('loadPattern').value && draft.length
+      ? draft : (loadPatterns()[pattern] || []);
+    const keys = completionKeys(steps);
+    select.innerHTML = '';
+    select.add(new Option('未完了', ''));
+    // 登録は逆算順なので、選択肢は実際の作業順に並べる。
+    for (let i = steps.length - 1; i >= 0; i--) {
+      select.add(new Option((steps[i].name || '工程' + (i + 1)) + ' まで完了', keys[i]));
+    }
+    select.value = keys.includes(keep) ? keep : '';
+  }
+
   function refreshOrderPatternOptions() {
     const map = loadPatterns();
     const names = Object.keys(map).sort();
@@ -1585,6 +1643,7 @@
       });
       if (keep) setOrderPatternValue(sel, keep);
       else if (names.length) sel.value = names[0];
+      refreshCompletedStepOptions(sel.closest('tr'));
     });
   }
 
@@ -1594,6 +1653,7 @@
       qty: tr.querySelector('.order-qty').value.trim(),
       dueDate: tr.querySelector('.order-due').value,
       patternName: tr.querySelector('.order-pattern').value,
+      completedStep: tr.querySelector('.order-completed').value,
       schedule: getRowSchedule(tr)
     }));
   }
@@ -2560,6 +2620,11 @@
     const tip = [nameText || '(無題)'];
     if (extraTip) tip.push(extraTip);
     if (qtyText) tip.push('数量 ' + qtyText);
+    if (spec.completed) {
+      td.classList.add('cell-completed');
+      tip.push('完了');
+      td.setAttribute('aria-label', tip.join(' / '));
+    }
     td.title = tip.join(' / ');
   }
 
@@ -3113,14 +3178,19 @@
     return resolved;
   }
 
+  function shortDueDate(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+    return match ? Number(match[2]) + '/' + Number(match[3]) : (value || '');
+  }
+
   function formatDueCellText(order) {
     const dueDates = Array.isArray(order.resolvedDueDates) ? order.resolvedDueDates : [];
     if (order.schedule && order.schedule.mode === 'recurring') {
       if (!order.schedule.rule) return '';
       if (!dueDates.length) return '繰返(対象なし)';
-      return dueDates[0] + '〜 (' + dueDates.length + '回)';
+      return shortDueDate(dueDates[0]) + '〜 (' + dueDates.length + '回)';
     }
-    return order.dueDate || '';
+    return shortDueDate(order.dueDate);
   }
 
   function buildTimelineDays(startDate, count, skipWeekend, holidaySet) {
@@ -3142,6 +3212,7 @@
     while (!isWorkingDay(cursor, skipWeekend, holidaySet)) cursor = previousWorkingDay(cursor, skipWeekend, holidaySet);
 
     const tasks = [];
+    const completedIndex = completionKeys(steps).indexOf(order.completedStep);
     for (let i = 0; i < steps.length; i++) {
       const step = normalizeStep(steps[i]);
       const stepEnd = new Date(cursor);
@@ -3154,6 +3225,7 @@
         label: step.label,
         start: new Date(start),
         end: stepEnd,
+        completed: completedIndex >= 0 && i >= completedIndex,
         days: step.days
       });
       cursor = previousWorkingDay(start, skipWeekend, holidaySet);
@@ -3343,6 +3415,8 @@
       printBodyHeight: document.getElementById('printBodyHeight').value,
       printBodyFontSize: document.getElementById('printBodyFontSize').value,
       printLeftCol: document.getElementById('printLeftCol').value,
+      printQtyCol: document.getElementById('printQtyCol').value,
+      printDueCol: document.getElementById('printDueCol').value,
       printColorMode: document.getElementById('printColorMode').value,
       printWrapDays: document.getElementById('printWrapDays').value,
       printWrapMonths: document.getElementById('printWrapMonths').value,
@@ -3446,6 +3520,8 @@
     applyValue('printHeadFontSize', isBlank(s.printHeadFontSize) ? s.printFontSize : s.printHeadFontSize, '9');
     applyValue('printBodyFontSize', isBlank(s.printBodyFontSize) ? s.printFontSize : s.printBodyFontSize, '10');
     applyValue('printLeftCol', s.printLeftCol, '34');
+    applyValue('printQtyCol', s.printQtyCol, '14');
+    applyValue('printDueCol', s.printDueCol, '24');
     applySelect('printColorMode', s.printColorMode, 'color');
     applySelect('printWrapDays', s.printWrapDays, 'none');
     applySelect('printWrapMonths', s.printWrapMonths, '12');
@@ -4151,7 +4227,7 @@
   }
 
   /* ===== イベント登録 ===== */
-  document.getElementById('addStep').addEventListener('click', () => { addStepRow(); saveAppState(); });
+  document.getElementById('addStep').addEventListener('click', () => { addStepRow(); renderLegend(); saveAppState(); });
   document.getElementById('applySample').addEventListener('click', () => {
     stepsTbody.innerHTML = '';
     SAMPLE_STEPS.forEach(addStepRow);
@@ -4398,7 +4474,7 @@
   });
   document.getElementById('skipWeekend').addEventListener('change', saveAppState);
 
-  ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'printLeftCol', 'printMargin', 'printSafety'].forEach(id => {
+  ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'printLeftCol', 'printQtyCol', 'printDueCol', 'printMargin', 'printSafety'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => { applyPrintSettings(); saveAppState(); });
   });
   ['printPaper', 'printColorMode', 'printWrapDays', 'printWrapMonths'].forEach(id => {
