@@ -197,10 +197,11 @@
     .caliber-chip-list { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; align-content: start; }
     .caliber-ship-chip {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      box-sizing: border-box; min-width: 4.75em; height: 2.65em; padding: 0 4px;
+      box-sizing: border-box; min-width: 4.75em; min-height: 2.65em; padding: 2px 4px;
       border: 1px solid #94a3b8; white-space: nowrap; line-height: 1.1;
     }
-    .caliber-ship-chip time { font-size: .8em; }
+    .caliber-ship-chip strong { font-size: var(--caliber-chip-qty-size, 100%); }
+    .caliber-ship-chip time { font-size: var(--caliber-chip-date-size, 80%); }
 
     /* 印刷設定 */
     .val { font-weight: 400; color: #2563eb; font-size: .8rem; }
@@ -589,11 +590,11 @@
         <label for="printSafety">安全マージン（mm）</label>
         <input type="number" id="printSafety" min="0" max="15" step="1" value="3">
       </div>
-      <div>
+      <div data-modes="daily monthly">
         <label for="printCellWidth">セル横幅 <span class="val" id="printCellWidthVal">36px</span></label>
         <input type="range" id="printCellWidth" min="12" max="96" value="36">
       </div>
-      <div>
+      <div data-modes="daily monthly">
         <label for="printHeadHeight">見出し行の高さ <span class="val" id="printHeadHeightVal">24px</span></label>
         <input type="range" id="printHeadHeight" min="12" max="72" value="24">
       </div>
@@ -601,7 +602,7 @@
         <label for="printHeadFontSize">見出しの文字サイズ <span class="val" id="printHeadFontSizeVal">9px</span></label>
         <input type="range" id="printHeadFontSize" min="5" max="18" value="9">
       </div>
-      <div>
+      <div data-modes="daily monthly">
         <label for="printBodyHeight">本文行の高さ <span class="val" id="printBodyHeightVal">28px</span></label>
         <input type="range" id="printBodyHeight" min="14" max="72" value="28">
       </div>
@@ -609,15 +610,23 @@
         <label for="printBodyFontSize">本文の文字サイズ <span class="val" id="printBodyFontSizeVal">10px</span></label>
         <input type="range" id="printBodyFontSize" min="5" max="18" value="10">
       </div>
-      <div>
+      <div data-chip-only class="hidden">
+        <label for="caliberChipQtySize">チップの本数 <span class="val" id="caliberChipQtySizeVal">100%</span></label>
+        <input type="range" id="caliberChipQtySize" min="60" max="180" step="5" value="100">
+      </div>
+      <div data-chip-only class="hidden">
+        <label for="caliberChipDateSize">チップの日付 <span class="val" id="caliberChipDateSizeVal">80%</span></label>
+        <input type="range" id="caliberChipDateSize" min="60" max="180" step="5" value="80">
+      </div>
+      <div data-modes="daily monthly">
         <label for="printLeftCol">品名列の幅 <span class="val" id="printLeftColVal">34mm</span></label>
         <input type="range" id="printLeftCol" min="16" max="80" value="34">
       </div>
-      <div>
+      <div data-modes="daily monthly">
         <label for="printQtyCol">数量列の幅 <span class="val" id="printQtyColVal">14mm</span></label>
         <input type="range" id="printQtyCol" min="8" max="60" value="14">
       </div>
-      <div>
+      <div data-modes="daily monthly">
         <label for="printDueCol">出荷日列の幅（月次はタスク一覧） <span class="val" id="printDueColVal">24mm</span></label>
         <input type="range" id="printDueCol" min="10" max="80" value="24">
       </div>
@@ -649,8 +658,8 @@
       </div>
     </div>
     <div class="row" style="margin-top:8px;">
-      <button id="autoFitPrint" class="secondary">用紙幅に自動フィット</button>
-      <button id="autoFitPrintHeight" class="secondary">用紙高さに自動フィット</button>
+      <button id="autoFitPrint" class="secondary" data-modes="daily monthly">用紙幅に自動フィット</button>
+      <button id="autoFitPrintHeight" class="secondary" data-modes="daily monthly">用紙高さに自動フィット</button>
       <label class="inline" data-modes="daily monthly"><input type="checkbox" id="printStackPerPage"> 折返しの段ごとにページを分ける</label>
       <label class="inline"><input type="checkbox" id="printPreview"> 画面で印刷サイズを確認</label>
     </div>
@@ -1049,6 +1058,8 @@
       headFontSize: clampNum(document.getElementById('printHeadFontSize').value, 5, 18, 9),
       bodyHeight: clampNum(document.getElementById('printBodyHeight').value, 14, 72, 28),
       bodyFontSize: clampNum(document.getElementById('printBodyFontSize').value, 5, 18, 10),
+      chipQtySize: document.getElementById('caliberChipQtySize').valueAsNumber,
+      chipDateSize: document.getElementById('caliberChipDateSize').valueAsNumber,
       leftCol: clampNum(document.getElementById('printLeftCol').value, 16, 80, 34),
       qtyCol: clampNum(document.getElementById('printQtyCol').value, 8, 60, 14),
       dueCol: clampNum(document.getElementById('printDueCol').value, 10, 80, 24),
@@ -1071,6 +1082,8 @@
     root.setProperty('--print-head-font-size', cfg.headFontSize + 'px');
     root.setProperty('--print-body-height', cfg.bodyHeight + 'px');
     root.setProperty('--print-body-font-size', cfg.bodyFontSize + 'px');
+    root.setProperty('--caliber-chip-qty-size', cfg.chipQtySize + '%');
+    root.setProperty('--caliber-chip-date-size', cfg.chipDateSize + '%');
     // mm指定だと端数pxになり印刷時に切り上げられてはみ出すため、整数pxで指定する
     root.setProperty('--print-left-col', mmToPx(cfg.leftCol) + 'px');
     root.setProperty('--print-qty-col', mmToPx(cfg.qtyCol) + 'px');
@@ -1088,6 +1101,8 @@
     document.getElementById('printHeadFontSizeVal').textContent = cfg.headFontSize + 'px';
     document.getElementById('printBodyHeightVal').textContent = cfg.bodyHeight + 'px';
     document.getElementById('printBodyFontSizeVal').textContent = cfg.bodyFontSize + 'px';
+    document.getElementById('caliberChipQtySizeVal').textContent = cfg.chipQtySize + '%';
+    document.getElementById('caliberChipDateSizeVal').textContent = cfg.chipDateSize + '%';
     document.getElementById('printLeftColVal').textContent = cfg.leftCol + 'mm';
     document.getElementById('printQtyColVal').textContent = cfg.qtyCol + 'mm';
     document.getElementById('printDueColVal').textContent = cfg.dueCol + 'mm';
@@ -1178,7 +1193,7 @@
     });
     if (isCaliberChipView()) {
       el.className = 'fit-note fit-ok';
-      el.textContent = '用紙幅に合わせてチップを折り返し、品名の行をできる限り同じページに収めます。';
+      el.textContent = '本数と日付の文字サイズは個別に調整でき、画面と印刷に反映されます。印刷時の100%は「本文の文字サイズ」です。';
       return;
     }
     if (autoSized) {
@@ -3594,6 +3609,8 @@
       printHeadFontSize: document.getElementById('printHeadFontSize').value,
       printBodyHeight: document.getElementById('printBodyHeight').value,
       printBodyFontSize: document.getElementById('printBodyFontSize').value,
+      caliberChipQtySize: document.getElementById('caliberChipQtySize').value,
+      caliberChipDateSize: document.getElementById('caliberChipDateSize').value,
       printLeftCol: document.getElementById('printLeftCol').value,
       printQtyCol: document.getElementById('printQtyCol').value,
       printDueCol: document.getElementById('printDueCol').value,
@@ -3705,6 +3722,8 @@
     applyValue('printBodyHeight', isBlank(s.printBodyHeight) ? legacyHeight : s.printBodyHeight, '28');
     applyValue('printHeadFontSize', isBlank(s.printHeadFontSize) ? s.printFontSize : s.printHeadFontSize, '9');
     applyValue('printBodyFontSize', isBlank(s.printBodyFontSize) ? s.printFontSize : s.printBodyFontSize, '10');
+    applyValue('caliberChipQtySize', s.caliberChipQtySize, '100');
+    applyValue('caliberChipDateSize', s.caliberChipDateSize, '80');
     applyValue('printLeftCol', s.printLeftCol, '34');
     applyValue('printQtyCol', s.printQtyCol, '14');
     applyValue('printDueCol', s.printDueCol, '24');
@@ -4689,7 +4708,7 @@
   });
   document.getElementById('skipWeekend').addEventListener('change', saveAppState);
 
-  ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'printLeftCol', 'printQtyCol', 'printDueCol', 'printMargin', 'printSafety'].forEach(id => {
+  ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'caliberChipQtySize', 'caliberChipDateSize', 'printLeftCol', 'printQtyCol', 'printDueCol', 'printMargin', 'printSafety'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => { applyPrintSettings(); saveAppState(); });
   });
   ['printPaper', 'printColorMode', 'printWrapDays', 'printWrapMonths'].forEach(id => {
