@@ -1,4 +1,4 @@
-const CACHE = 'backward-scheduler-v6';
+const CACHE = 'backward-scheduler-v7';
 const ASSETS = ['./', './index.html', './manifest.json', './service-worker.js'];
 
 self.addEventListener('install', event => {

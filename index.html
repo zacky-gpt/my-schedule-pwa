@@ -178,6 +178,10 @@
     .month-block { display: flex; flex-direction: column; gap: 6px; }
     .month-title { font-weight: 700; font-size: .95rem; color: #0f172a; }
 
+    .caliber-visibility { grid-column: 1 / -1; }
+    .caliber-visibility summary { cursor: pointer; font-weight: 600; }
+    .caliber-visibility-group { border-top: 1px solid #dbe2ef; margin-top: 6px; padding-top: 6px; }
+    .caliber-visibility-lengths { display: flex; flex-wrap: wrap; gap: 0 14px; margin-left: 20px; }
     .caliber-chip-presets { display: flex; flex-wrap: wrap; gap: 4px; align-items: end; }
     .caliber-chip-presets button { width: auto; padding: 5px 8px; }
     #caliberChipError { margin: 4px 0 0; color: #b91c1c; font-size: .85rem; }
@@ -368,6 +372,10 @@
         <label for="caliberCustomer" id="caliberCustomerLabel">表示する取引先</label>
         <select id="caliberCustomer"><option value="">全取引先</option></select>
       </div>
+      <details data-modes="caliber" class="caliber-visibility hidden">
+        <summary>外径・長さの表示設定</summary>
+        <div id="caliberVisibility"></div>
+      </details>
       <div data-modes="caliber generic" data-caliber-table-only>
         <label for="caliberMaxCols" id="caliberMaxColsLabel">外径の列数上限（超過分は「その他」列）</label>
         <input type="number" id="caliberMaxCols" min="1" max="40" value="12">
@@ -859,6 +867,7 @@
   const transferModal = document.getElementById('transferModal');
   const selectiveImportModal = document.getElementById('selectiveImportModal');
   let editingScheduleRow = null;
+  let hiddenCaliberLengths = new Set();
   let transferSourceMode = 'caliber';
   let selectiveImportData = null;
   let selectiveImportSourceName = '';
@@ -2256,6 +2265,7 @@
     renderCaliberDiameterTabs();
     renderCaliberItems();
     refreshCaliberCustomerSelect();
+    if (getDisplayMode() === 'caliber') renderCaliberVisibility();
   }
 
   function renderCaliberCustomerTabs() {
@@ -2623,6 +2633,87 @@
     if (keep && [].slice.call(select.options).some(o => o.value === keep)) select.value = keep;
   }
 
+  function renderCaliberVisibility() {
+    const panel = document.getElementById('caliberVisibility');
+    const sizes = new Map();
+    caliberData.forEach(customer => {
+      customer.diameters.forEach(diameter => {
+        if (!diameter.items.length) return;
+        if (!sizes.has(diameter.size)) sizes.set(diameter.size, new Set());
+        const lengths = sizes.get(diameter.size);
+        diameter.items.forEach(item => lengths.add(item.length));
+      });
+    });
+    panel.replaceChildren();
+    if (!sizes.size) {
+      panel.textContent = '表示を切り替えられる長さはありません。';
+      return;
+    }
+
+    const collator = new Intl.Collator('ja', { numeric: true });
+    const { units } = CALIBER_PROFILE;
+    const checkbox = text => {
+      const label = document.createElement('label');
+      label.className = 'inline';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      label.append(input, text);
+      return { label, input };
+    };
+    const refreshResult = () => {
+      try {
+        generateCaliber();
+      } catch (e) {
+        resultEl.textContent = e.message;
+        showStatus(e.message, true);
+      }
+      saveAppState();
+    };
+    Array.from(sizes.keys())
+      .sort((a, b) => sizeSortValue(a) - sizeSortValue(b) || collator.compare(a, b))
+      .forEach(size => {
+        const group = document.createElement('div');
+        group.className = 'caliber-visibility-group';
+        const sizeLabel = '外径 ' + withUnit(size || '?', units.size);
+        const parent = checkbox(sizeLabel + ' の全長さ');
+        const lengths = document.createElement('div');
+        lengths.className = 'caliber-visibility-lengths';
+        const children = Array.from(sizes.get(size)).sort(collator.compare).map(length => {
+          const key = JSON.stringify([size, length]);
+          const child = checkbox(length || '（長さ未入力）');
+          child.input.checked = !hiddenCaliberLengths.has(key);
+          child.input.setAttribute('aria-label', sizeLabel + ' / ' + (length || '長さ未入力'));
+          child.input.addEventListener('change', () => {
+            setVisible(key, child.input.checked);
+            syncParent();
+            refreshResult();
+          });
+          lengths.appendChild(child.label);
+          return { key, input: child.input };
+        });
+        function setVisible(key, visible) {
+          if (visible) hiddenCaliberLengths.delete(key);
+          else hiddenCaliberLengths.add(key);
+        }
+        function syncParent() {
+          const checked = children.filter(child => child.input.checked).length;
+          parent.input.checked = checked === children.length;
+          parent.input.indeterminate = checked > 0 && checked < children.length;
+        }
+        syncParent();
+        parent.input.addEventListener('change', () => {
+          children.forEach(child => {
+            child.input.checked = parent.input.checked;
+            setVisible(child.key, child.input.checked);
+          });
+          syncParent();
+          refreshResult();
+        });
+        group.append(parent.label, lengths);
+        panel.appendChild(group);
+      });
+  }
+
   function getDisplayMode() {
     const value = document.getElementById('displayMode').value;
     return ['monthly', 'caliber', 'generic'].indexOf(value) >= 0 ? value : 'daily';
@@ -2857,10 +2948,12 @@
   // 表示条件に合う出荷を、表示日→外径ごとに集める
   function collectCaliberEntries(inRange, customerFilter, holidaySet) {
     const entries = [];
+    const filterLengths = tabMode() === 'caliber' && hiddenCaliberLengths.size > 0;
     tabData().forEach(customer => {
       if (customerFilter && customer.name !== customerFilter) return;
       customer.diameters.forEach(diameter => {
         diameter.items.forEach(item => {
+          if (filterLengths && hiddenCaliberLengths.has(JSON.stringify([diameter.size, item.length]))) return;
           const displayDate = caliberDisplayDate(item, holidaySet);
           if (!displayDate || !inRange(displayDate)) return;
           entries.push({
@@ -3620,6 +3713,7 @@
       printPreview: document.getElementById('printPreview').checked,
       printStackPerPage: document.getElementById('printStackPerPage').checked,
       caliberView: document.getElementById('caliberView').value,
+      hiddenCaliberLengths: Array.from(hiddenCaliberLengths),
       caliberChipStart: document.getElementById('caliberChipStart').value,
       caliberChipEnd: document.getElementById('caliberChipEnd').value,
       caliberStartMonth: document.getElementById('caliberStartMonth').value,
@@ -3692,6 +3786,8 @@
     applySelect('displayMode', s.displayMode, 'daily');
     applyValue('monthlyStartMonth', s.monthlyStartMonth, monthValue(now));
     applySelect('caliberView', s.caliberView, 'table');
+    hiddenCaliberLengths = new Set(Array.isArray(s.hiddenCaliberLengths)
+      ? s.hiddenCaliberLengths.filter(value => typeof value === 'string') : []);
     document.getElementById('caliberChipStart').value = s.caliberChipStart || '';
     document.getElementById('caliberChipEnd').value = s.caliberChipEnd || '';
     applyValue('caliberStartMonth', s.caliberStartMonth, monthValue(now));
