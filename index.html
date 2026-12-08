@@ -178,6 +178,31 @@
     .month-block { display: flex; flex-direction: column; gap: 6px; }
     .month-title { font-weight: 700; font-size: .95rem; color: #0f172a; }
 
+    .caliber-chip-presets { display: flex; flex-wrap: wrap; gap: 4px; align-items: end; }
+    .caliber-chip-presets button { width: auto; padding: 5px 8px; }
+    #caliberChipError { margin: 4px 0 0; color: #b91c1c; font-size: .85rem; }
+    #caliberChipError:empty { display: none; }
+    .caliber-chip-report { font-size: .85rem; color: #0f172a; }
+    .caliber-chip-period { margin: 0 0 6px; font-weight: 600; }
+    .caliber-chip-heading {
+      margin: 6px 0 0; padding: 2px 6px; border: 1px solid #cbd5e1; background: #eff6ff; font-size: 1em;
+    }
+    .caliber-chip-row {
+      display: grid; grid-template-columns: 8rem minmax(0, 1fr);
+      border: 1px solid #cbd5e1; border-top: 0;
+    }
+    .caliber-chip-name {
+      padding: 4px 6px; border-right: 1px solid #cbd5e1; font-weight: 600; overflow-wrap: anywhere;
+    }
+    .caliber-chip-list { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; align-content: start; }
+    .caliber-ship-chip {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-sizing: border-box; min-width: 4.75em; min-height: 2.65em; padding: 2px 4px;
+      border: 1px solid #94a3b8; white-space: nowrap; line-height: 1.1;
+    }
+    .caliber-ship-chip strong { font-size: var(--caliber-chip-qty-size, 100%); }
+    .caliber-ship-chip time { font-size: var(--caliber-chip-date-size, 80%); }
+
     /* 印刷設定 */
     .val { font-weight: 400; color: #2563eb; font-size: .8rem; }
     .fit-note { margin-top: 8px; font-size: .85rem; font-weight: 600; }
@@ -217,7 +242,18 @@
       html[data-print-color='mono'] body.print-preview .matrix td.cell-outline { border-color: #111 !important; }
     }
 
+    @media screen {
+      body.print-preview .caliber-chip-report {
+        width: var(--print-page-width); font-size: var(--print-body-font-size);
+      }
+      body.print-preview .caliber-chip-heading { font-size: var(--print-head-font-size); }
+    }
+
     @media print {
+      .caliber-chip-report { font-size: var(--print-body-font-size); }
+      .caliber-chip-period, .caliber-chip-heading { break-after: avoid; }
+      .caliber-chip-heading { font-size: var(--print-head-font-size); }
+      .caliber-chip-row, .caliber-ship-chip { break-inside: avoid; }
       body { background: #fff; }
       h1, .lead, .card:not(.print-target) { display: none !important; }
       .container { max-width: none; padding: 0; }
@@ -295,11 +331,36 @@
           <option value="generic">汎用集計表（名称・単位を自由設定）</option>
         </select>
       </div>
-      <div data-modes="caliber generic">
+      <div data-modes="caliber" class="hidden">
+        <label for="caliberView">表示形式</label>
+        <select id="caliberView">
+          <option value="table">従来表示</option>
+          <option value="chips">品名別チップ表示</option>
+        </select>
+      </div>
+      <div data-chip-only class="hidden">
+        <label for="caliberChipStart">出荷予定日の開始日</label>
+        <input type="date" id="caliberChipStart" aria-describedby="caliberChipError">
+      </div>
+      <div data-chip-only class="hidden">
+        <label for="caliberChipEnd">出荷予定日の終了日</label>
+        <input type="date" id="caliberChipEnd" aria-describedby="caliberChipError">
+      </div>
+      <div data-chip-only class="caliber-chip-presets hidden" id="caliberChipPresets">
+        <button type="button" class="secondary" data-days="7">7日間</button>
+        <button type="button" class="secondary" data-days="14">14日間</button>
+        <button type="button" class="secondary" data-days="30">30日間</button>
+        <button type="button" class="secondary" data-days="0">全期間</button>
+      </div>
+      <div data-chip-only class="hidden">
+        <p class="hint">既存の「長さ」欄の値を品名として表示します。</p>
+        <p id="caliberChipError" role="alert"></p>
+      </div>
+      <div data-modes="caliber generic" data-caliber-table-only>
         <label for="caliberStartMonth">表示開始月</label>
         <input type="month" id="caliberStartMonth">
       </div>
-      <div data-modes="caliber generic">
+      <div data-modes="caliber generic" data-caliber-table-only>
         <label for="caliberMonths">表示月数</label>
         <input type="number" id="caliberMonths" min="1" max="12" value="1">
       </div>
@@ -307,13 +368,13 @@
         <label for="caliberCustomer" id="caliberCustomerLabel">表示する取引先</label>
         <select id="caliberCustomer"><option value="">全取引先</option></select>
       </div>
-      <div data-modes="caliber generic">
+      <div data-modes="caliber generic" data-caliber-table-only>
         <label for="caliberMaxCols" id="caliberMaxColsLabel">外径の列数上限（超過分は「その他」列）</label>
         <input type="number" id="caliberMaxCols" min="1" max="40" value="12">
       </div>
-      <label class="inline" data-modes="caliber generic"><input type="checkbox" id="caliberShowEmptyDays" checked> データのない日も表示する</label>
-      <label class="inline" data-modes="caliber generic"><input type="checkbox" id="caliberSkipHolidays"> 土日・休日を表示しない</label>
-      <label class="inline" data-modes="caliber generic"><input type="checkbox" id="caliberStretchRows" checked> 行の高さを用紙いっぱいに広げる</label>
+      <label class="inline" data-modes="caliber generic" data-caliber-table-only><input type="checkbox" id="caliberShowEmptyDays" checked> データのない日も表示する</label>
+      <label class="inline" data-modes="caliber generic" data-caliber-table-only><input type="checkbox" id="caliberSkipHolidays"> 土日・休日を表示しない</label>
+      <label class="inline" data-modes="caliber generic" data-caliber-table-only><input type="checkbox" id="caliberStretchRows" checked> 行の高さを用紙いっぱいに広げる</label>
       <div data-modes="daily">
         <label for="startDate">表示開始日</label>
         <input type="date" id="startDate">
@@ -529,11 +590,11 @@
         <label for="printSafety">安全マージン（mm）</label>
         <input type="number" id="printSafety" min="0" max="15" step="1" value="3">
       </div>
-      <div>
+      <div data-modes="daily monthly">
         <label for="printCellWidth">セル横幅 <span class="val" id="printCellWidthVal">36px</span></label>
         <input type="range" id="printCellWidth" min="12" max="96" value="36">
       </div>
-      <div>
+      <div data-modes="daily monthly">
         <label for="printHeadHeight">見出し行の高さ <span class="val" id="printHeadHeightVal">24px</span></label>
         <input type="range" id="printHeadHeight" min="12" max="72" value="24">
       </div>
@@ -541,7 +602,7 @@
         <label for="printHeadFontSize">見出しの文字サイズ <span class="val" id="printHeadFontSizeVal">9px</span></label>
         <input type="range" id="printHeadFontSize" min="5" max="18" value="9">
       </div>
-      <div>
+      <div data-modes="daily monthly">
         <label for="printBodyHeight">本文行の高さ <span class="val" id="printBodyHeightVal">28px</span></label>
         <input type="range" id="printBodyHeight" min="14" max="72" value="28">
       </div>
@@ -549,15 +610,23 @@
         <label for="printBodyFontSize">本文の文字サイズ <span class="val" id="printBodyFontSizeVal">10px</span></label>
         <input type="range" id="printBodyFontSize" min="5" max="18" value="10">
       </div>
-      <div>
+      <div data-chip-only class="hidden">
+        <label for="caliberChipQtySize">チップの本数 <span class="val" id="caliberChipQtySizeVal">100%</span></label>
+        <input type="range" id="caliberChipQtySize" min="60" max="180" step="5" value="100">
+      </div>
+      <div data-chip-only class="hidden">
+        <label for="caliberChipDateSize">チップの日付 <span class="val" id="caliberChipDateSizeVal">80%</span></label>
+        <input type="range" id="caliberChipDateSize" min="60" max="180" step="5" value="80">
+      </div>
+      <div data-modes="daily monthly">
         <label for="printLeftCol">品名列の幅 <span class="val" id="printLeftColVal">34mm</span></label>
         <input type="range" id="printLeftCol" min="16" max="80" value="34">
       </div>
-      <div>
+      <div data-modes="daily monthly">
         <label for="printQtyCol">数量列の幅 <span class="val" id="printQtyColVal">14mm</span></label>
         <input type="range" id="printQtyCol" min="8" max="60" value="14">
       </div>
-      <div>
+      <div data-modes="daily monthly">
         <label for="printDueCol">出荷日列の幅（月次はタスク一覧） <span class="val" id="printDueColVal">24mm</span></label>
         <input type="range" id="printDueCol" min="10" max="80" value="24">
       </div>
@@ -589,8 +658,8 @@
       </div>
     </div>
     <div class="row" style="margin-top:8px;">
-      <button id="autoFitPrint" class="secondary">用紙幅に自動フィット</button>
-      <button id="autoFitPrintHeight" class="secondary">用紙高さに自動フィット</button>
+      <button id="autoFitPrint" class="secondary" data-modes="daily monthly">用紙幅に自動フィット</button>
+      <button id="autoFitPrintHeight" class="secondary" data-modes="daily monthly">用紙高さに自動フィット</button>
       <label class="inline" data-modes="daily monthly"><input type="checkbox" id="printStackPerPage"> 折返しの段ごとにページを分ける</label>
       <label class="inline"><input type="checkbox" id="printPreview"> 画面で印刷サイズを確認</label>
     </div>
@@ -989,6 +1058,8 @@
       headFontSize: clampNum(document.getElementById('printHeadFontSize').value, 5, 18, 9),
       bodyHeight: clampNum(document.getElementById('printBodyHeight').value, 14, 72, 28),
       bodyFontSize: clampNum(document.getElementById('printBodyFontSize').value, 5, 18, 10),
+      chipQtySize: document.getElementById('caliberChipQtySize').valueAsNumber,
+      chipDateSize: document.getElementById('caliberChipDateSize').valueAsNumber,
       leftCol: clampNum(document.getElementById('printLeftCol').value, 16, 80, 34),
       qtyCol: clampNum(document.getElementById('printQtyCol').value, 8, 60, 14),
       dueCol: clampNum(document.getElementById('printDueCol').value, 10, 80, 24),
@@ -1011,6 +1082,8 @@
     root.setProperty('--print-head-font-size', cfg.headFontSize + 'px');
     root.setProperty('--print-body-height', cfg.bodyHeight + 'px');
     root.setProperty('--print-body-font-size', cfg.bodyFontSize + 'px');
+    root.setProperty('--caliber-chip-qty-size', cfg.chipQtySize + '%');
+    root.setProperty('--caliber-chip-date-size', cfg.chipDateSize + '%');
     // mm指定だと端数pxになり印刷時に切り上げられてはみ出すため、整数pxで指定する
     root.setProperty('--print-left-col', mmToPx(cfg.leftCol) + 'px');
     root.setProperty('--print-qty-col', mmToPx(cfg.qtyCol) + 'px');
@@ -1028,6 +1101,8 @@
     document.getElementById('printHeadFontSizeVal').textContent = cfg.headFontSize + 'px';
     document.getElementById('printBodyHeightVal').textContent = cfg.bodyHeight + 'px';
     document.getElementById('printBodyFontSizeVal').textContent = cfg.bodyFontSize + 'px';
+    document.getElementById('caliberChipQtySizeVal').textContent = cfg.chipQtySize + '%';
+    document.getElementById('caliberChipDateSizeVal').textContent = cfg.chipDateSize + '%';
     document.getElementById('printLeftColVal').textContent = cfg.leftCol + 'mm';
     document.getElementById('printQtyColVal').textContent = cfg.qtyCol + 'mm';
     document.getElementById('printDueColVal').textContent = cfg.dueCol + 'mm';
@@ -1116,6 +1191,11 @@
       const control = document.getElementById(id);
       if (control) control.disabled = autoSized;
     });
+    if (isCaliberChipView()) {
+      el.className = 'fit-note fit-ok';
+      el.textContent = '本数と日付の文字サイズは個別に調整でき、画面と印刷に反映されます。印刷時の100%は「本文の文字サイズ」です。';
+      return;
+    }
     if (autoSized) {
       // 外径別モードは内容に合わせて列幅・行高が伸びるため、mmでの事前計算はできない
       el.className = 'fit-note fit-ok';
@@ -2496,6 +2576,7 @@
 
       const lengthInput = tr.querySelector('.caliber-length');
       lengthInput.value = group.length;
+      if (isCaliberChipView()) lengthInput.inputMode = 'text';
       // 入力中は再描画せず、確定時に同じ長さの行をまとめ直す
       lengthInput.addEventListener('input', () => {
         group.items.forEach(item => { item.length = lengthInput.value; });
@@ -2547,17 +2628,29 @@
     return ['monthly', 'caliber', 'generic'].indexOf(value) >= 0 ? value : 'daily';
   }
 
+  function isCaliberChipView() {
+    return getDisplayMode() === 'caliber' && document.getElementById('caliberView').value === 'chips';
+  }
+
   function updateDisplayModeUI() {
     const mode = getDisplayMode();
+    const chips = isCaliberChipView();
     [].slice.call(document.querySelectorAll('[data-modes]')).forEach(el => {
       const modes = String(el.dataset.modes || '').split(/\s+/).filter(Boolean);
-      el.classList.toggle('hidden', modes.indexOf(mode) < 0);
+      el.classList.toggle('hidden', !modes.includes(mode) || (chips && el.hasAttribute('data-caliber-table-only')));
     });
     if (mode === 'monthly' && !maintenanceTbody.querySelector('tr')) {
       addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
     }
     // 出荷数量表と汎用集計表は同じ画面を共用するので、切り替えたら中身を描き直す
+    document.querySelectorAll('[data-chip-only]').forEach(el => el.classList.toggle('hidden', !chips));
     if (mode === 'caliber' || mode === 'generic') renderCaliberUI();
+    if (chips) {
+      generateCaliberChips();
+    } else if (resultEl.querySelector('.caliber-chip-report')) {
+      resultEl.textContent = 'まだ生成していません。';
+      setResultTitle('');
+    }
     updatePrintFit();
   }
 
@@ -2762,14 +2855,14 @@
   }
 
   // 表示条件に合う出荷を、表示日→外径ごとに集める
-  function collectCaliberEntries(rangeSet, customerFilter, holidaySet) {
+  function collectCaliberEntries(inRange, customerFilter, holidaySet) {
     const entries = [];
     tabData().forEach(customer => {
       if (customerFilter && customer.name !== customerFilter) return;
       customer.diameters.forEach(diameter => {
         diameter.items.forEach(item => {
           const displayDate = caliberDisplayDate(item, holidaySet);
-          if (!displayDate || !rangeSet.has(displayDate)) return;
+          if (!displayDate || !inRange(displayDate)) return;
           entries.push({
             date: displayDate,
             shipDate: item.date,
@@ -2969,13 +3062,115 @@
     return { table, shownDays, mainSizes, hasOther, otherCount: allSizes.length - mainSizes.length };
   }
 
+  function generateCaliberChips() {
+    const startInput = document.getElementById('caliberChipStart');
+    const endInput = document.getElementById('caliberChipEnd');
+    const start = startInput.value;
+    const end = endInput.value;
+    const startTime = startInput.valueAsNumber;
+    const endTime = endInput.valueAsNumber;
+    const invalid = start && end && startTime > endTime;
+    const error = invalid ? '開始日は終了日以前の日付を指定してください。' : '';
+    endInput.setCustomValidity(error);
+    endInput.setAttribute('aria-invalid', String(Boolean(invalid)));
+    document.getElementById('caliberChipError').textContent = error;
+
+    const customer = document.getElementById('caliberCustomer').value;
+    const customerLabel = customer ? '取引先: ' + customer : '全取引先';
+    const report = document.createElement('div');
+    report.className = 'caliber-chip-report';
+    resultEl.replaceChildren(report);
+    setResultTitle('品名別チップ表示 ／ ' + customerLabel);
+    if (invalid) {
+      report.textContent = error;
+      showStatus(error, true);
+      return false;
+    }
+
+    const period = document.createElement('p');
+    period.className = 'caliber-chip-period';
+    period.textContent = '対象期間：' + (start || end ? (start || '指定なし') + ' ～ ' + (end || '指定なし') : '全期間') +
+      ' ／ ' + customerLabel;
+    report.appendChild(period);
+
+    // 従来表示と同じ出荷予定日を使う。日付の比較には年を含める。
+    const entries = collectCaliberEntries(date => {
+      const timestamp = Date.parse(date + 'T00:00:00Z');
+      return Number.isFinite(timestamp) &&
+        (!start || timestamp >= startTime) &&
+        (!end || timestamp <= endTime);
+    }, customer, parseHolidaySet());
+
+    const sizes = new Map();
+    entries.forEach(entry => {
+      if (!sizes.has(entry.size)) sizes.set(entry.size, new Map());
+      const products = sizes.get(entry.size);
+      if (!products.has(entry.length)) products.set(entry.length, new Map());
+      const dates = products.get(entry.length);
+      dates.set(entry.date, (dates.get(entry.date) || 0) + qtyNumber(entry.qty));
+    });
+
+    const collator = new Intl.Collator('ja', { numeric: true });
+    const { units } = CALIBER_PROFILE;
+    const sortedSizes = Array.from(sizes.keys()).sort((a, b) =>
+      sizeSortValue(a) - sizeSortValue(b) || collator.compare(a, b));
+    sortedSizes.forEach(size => {
+      const group = document.createElement('section');
+      const heading = document.createElement('h3');
+      heading.className = 'caliber-chip-heading';
+      heading.textContent = '外径 ' + withUnit(size || '?', units.size);
+      group.appendChild(heading);
+
+      const products = sizes.get(size);
+      Array.from(products.keys()).sort(collator.compare).forEach(product => {
+        const row = document.createElement('div');
+        row.className = 'caliber-chip-row';
+        const name = document.createElement('div');
+        name.className = 'caliber-chip-name';
+        name.textContent = product || '（品名なし）';
+        const list = document.createElement('div');
+        list.className = 'caliber-chip-list';
+
+        const dates = products.get(product);
+        Array.from(dates.keys()).sort().forEach(date => {
+          const chip = document.createElement('div');
+          chip.className = 'caliber-ship-chip';
+          const qty = document.createElement('strong');
+          qty.textContent = withUnit(dates.get(date), units.qty);
+          const day = document.createElement('time');
+          day.dateTime = date;
+          day.textContent = shortDateLabel(date);
+          day.title = date;
+          chip.append(qty, day);
+          list.appendChild(chip);
+        });
+        row.append(name, list);
+        group.appendChild(row);
+      });
+      report.appendChild(group);
+    });
+    if (!entries.length) {
+      const note = document.createElement('p');
+      note.className = 'empty-note';
+      note.textContent = '対象期間内に出荷予定はありません。';
+      report.appendChild(note);
+    }
+    showStatus(entries.length ? '品名別チップ表示: 外径 ' + sizes.size + '種 / 出荷予定 ' + entries.length + '件' :
+      '対象期間内に出荷予定はありません。');
+    return true;
+  }
+
   function generateCaliber() {
+    if (isCaliberChipView()) {
+      generateCaliberChips();
+      return;
+    }
     const days = caliberRangeDays();
     if (!days.length) throw new Error('表示する期間がありません。');
     const holidaySet = parseHolidaySet();
     const rangeSet = new Set(days.map(toISO));
     const customerFilter = document.getElementById('caliberCustomer').value;
-    const entries = collectCaliberEntries(rangeSet, customerFilter, holidaySet);
+    const entries = collectCaliberEntries(date => rangeSet.has(date), customerFilter, holidaySet);
     const maxCols = clampNum(document.getElementById('caliberMaxCols').value, 1, 40, 12);
     const showEmptyDays = document.getElementById('caliberShowEmptyDays').checked;
     const skipHolidays = document.getElementById('caliberSkipHolidays').checked;
@@ -3414,6 +3609,8 @@
       printHeadFontSize: document.getElementById('printHeadFontSize').value,
       printBodyHeight: document.getElementById('printBodyHeight').value,
       printBodyFontSize: document.getElementById('printBodyFontSize').value,
+      caliberChipQtySize: document.getElementById('caliberChipQtySize').value,
+      caliberChipDateSize: document.getElementById('caliberChipDateSize').value,
       printLeftCol: document.getElementById('printLeftCol').value,
       printQtyCol: document.getElementById('printQtyCol').value,
       printDueCol: document.getElementById('printDueCol').value,
@@ -3422,6 +3619,9 @@
       printWrapMonths: document.getElementById('printWrapMonths').value,
       printPreview: document.getElementById('printPreview').checked,
       printStackPerPage: document.getElementById('printStackPerPage').checked,
+      caliberView: document.getElementById('caliberView').value,
+      caliberChipStart: document.getElementById('caliberChipStart').value,
+      caliberChipEnd: document.getElementById('caliberChipEnd').value,
       caliberStartMonth: document.getElementById('caliberStartMonth').value,
       caliberMonths: document.getElementById('caliberMonths').value,
       caliberCustomer: document.getElementById('caliberCustomer').value,
@@ -3491,6 +3691,9 @@
     applyValue('horizonDays', s.horizonDays, '25');
     applySelect('displayMode', s.displayMode, 'daily');
     applyValue('monthlyStartMonth', s.monthlyStartMonth, monthValue(now));
+    applySelect('caliberView', s.caliberView, 'table');
+    document.getElementById('caliberChipStart').value = s.caliberChipStart || '';
+    document.getElementById('caliberChipEnd').value = s.caliberChipEnd || '';
     applyValue('caliberStartMonth', s.caliberStartMonth, monthValue(now));
     applyValue('caliberMonths', s.caliberMonths, '1');
     applyValue('caliberMaxCols', s.caliberMaxCols, '12');
@@ -3519,6 +3722,8 @@
     applyValue('printBodyHeight', isBlank(s.printBodyHeight) ? legacyHeight : s.printBodyHeight, '28');
     applyValue('printHeadFontSize', isBlank(s.printHeadFontSize) ? s.printFontSize : s.printHeadFontSize, '9');
     applyValue('printBodyFontSize', isBlank(s.printBodyFontSize) ? s.printFontSize : s.printBodyFontSize, '10');
+    applyValue('caliberChipQtySize', s.caliberChipQtySize, '100');
+    applyValue('caliberChipDateSize', s.caliberChipDateSize, '80');
     applyValue('printLeftCol', s.printLeftCol, '34');
     applyValue('printQtyCol', s.printQtyCol, '14');
     applyValue('printDueCol', s.printDueCol, '24');
@@ -4430,7 +4635,8 @@
     openCalendarModal({
       title: L.item + '＋' + L.date + 'をまとめて追加： ' + (customer.name || '(名称なし)') + ' / ' + sizeText,
       fields: [
-        { key: 'length', label: L.item, placeholder: '例: 1000', numeric: true },
+        { key: 'length', label: isCaliberChipView() ? '品名（長さ欄）' : L.item,
+          placeholder: isCaliberChipView() ? '例: 部品A' : '例: 1000', numeric: !isCaliberChipView() },
         { key: 'dateKind', label: 'カレンダーで選ぶ日', type: 'select', value: 'ship', options: [
           { value: 'ship', label: '出荷日' }, { value: 'due', label: '納期' }
         ] },
@@ -4451,7 +4657,35 @@
   ['caliberStartMonth', 'caliberMonths', 'caliberMaxCols'].forEach(id => {
     document.getElementById(id).addEventListener('input', saveAppState);
   });
-  document.getElementById('caliberCustomer').addEventListener('change', saveAppState);
+  document.getElementById('caliberView').addEventListener('change', () => {
+    updateDisplayModeUI();
+    if (!isCaliberChipView()) {
+      try { generateCaliber(); } catch (e) { showStatus(e.message, true); }
+    }
+    saveAppState();
+  });
+  ['caliberChipStart', 'caliberChipEnd'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      generateCaliberChips();
+      saveAppState();
+    });
+  });
+  document.getElementById('caliberChipPresets').addEventListener('click', event => {
+    const button = event.target.closest('button[data-days]');
+    if (!button) return;
+    const days = Number(button.dataset.days);
+    const today = new Date();
+    const end = new Date(today);
+    end.setDate(end.getDate() + days - 1);
+    document.getElementById('caliberChipStart').value = days ? toISO(today) : '';
+    document.getElementById('caliberChipEnd').value = days ? toISO(end) : '';
+    generateCaliberChips();
+    saveAppState();
+  });
+  document.getElementById('caliberCustomer').addEventListener('change', () => {
+    if (isCaliberChipView()) generateCaliberChips();
+    saveAppState();
+  });
   document.getElementById('caliberShowEmptyDays').addEventListener('change', saveAppState);
   document.getElementById('caliberSkipHolidays').addEventListener('change', saveAppState);
   document.getElementById('caliberStretchRows').addEventListener('change', () => { applyCaliberRowStretch(); saveAppState(); });
@@ -4474,7 +4708,7 @@
   });
   document.getElementById('skipWeekend').addEventListener('change', saveAppState);
 
-  ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'printLeftCol', 'printQtyCol', 'printDueCol', 'printMargin', 'printSafety'].forEach(id => {
+  ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'caliberChipQtySize', 'caliberChipDateSize', 'printLeftCol', 'printQtyCol', 'printDueCol', 'printMargin', 'printSafety'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => { applyPrintSettings(); saveAppState(); });
   });
   ['printPaper', 'printColorMode', 'printWrapDays', 'printWrapMonths'].forEach(id => {
@@ -4485,8 +4719,16 @@
   document.getElementById('autoFitPrint').addEventListener('click', autoFitPrintWidth);
   document.getElementById('autoFitPrintHeight').addEventListener('click', autoFitPrintHeight);
   document.getElementById('printPdf').addEventListener('click', () => {
+    if (isCaliberChipView() && !generateCaliberChips()) {
+      document.getElementById('caliberChipEnd').reportValidity();
+      return;
+    }
     applyPrintSettings();
     window.print();
+  });
+
+  window.addEventListener('beforeprint', () => {
+    if (isCaliberChipView()) generateCaliberChips();
   });
 
   document.addEventListener('click', e => {
