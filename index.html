@@ -191,11 +191,15 @@
     .caliber-chip-heading {
       margin: 6px 0 0; padding: 2px 6px; border: 1px solid #cbd5e1; background: #eff6ff; font-size: 1em;
     }
+    .caliber-chip-table { table-layout: fixed; }
+    .caliber-chip-table th, .caliber-chip-table td { padding: 0; border: 0; font-size: inherit; }
+    .caliber-chip-table th { text-align: left; background: transparent; }
+    .caliber-chip-table td { vertical-align: top; }
+    .caliber-chip-name-col { width: 8rem; }
     .caliber-chip-row {
-      display: grid; grid-template-columns: 8rem minmax(0, 1fr);
       border: 1px solid #cbd5e1; border-top: 0;
     }
-    .caliber-chip-name {
+    .caliber-chip-row .caliber-chip-name {
       padding: 4px 6px; border-right: 1px solid #cbd5e1; font-weight: 600; overflow-wrap: anywhere;
     }
     .caliber-chip-list { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; align-content: start; }
@@ -247,6 +251,10 @@
     }
 
     @media screen {
+      .caliber-chip-table, .caliber-chip-table thead, .caliber-chip-table tbody,
+      .caliber-chip-table th:only-child, .caliber-chip-table thead tr { display: block; }
+      .caliber-chip-table colgroup { display: none; }
+      .caliber-chip-row { display: grid; grid-template-columns: 8rem minmax(0, 1fr); }
       body.print-preview .caliber-chip-report {
         width: var(--print-page-width); font-size: var(--print-body-font-size);
       }
@@ -256,7 +264,9 @@
     @media print {
       .caliber-chip-report { font-size: var(--print-body-font-size); }
       .caliber-chip-period, .caliber-chip-heading { break-after: avoid; }
-      .caliber-chip-heading { font-size: var(--print-head-font-size); }
+      .caliber-chip-table thead { display: table-header-group; break-inside: avoid; break-after: avoid; }
+      .caliber-chip-heading { margin-top: 0; font-size: var(--print-head-font-size); }
+      .caliber-chip-table { margin-top: 6px; }
       .caliber-chip-row, .caliber-ship-chip { break-inside: avoid; }
       body { background: #fff; }
       h1, .lead, .card:not(.print-target) { display: none !important; }
@@ -3212,13 +3222,21 @@
       const heading = document.createElement('h3');
       heading.className = 'caliber-chip-heading';
       heading.textContent = '外径 ' + withUnit(size || '?', units.size);
-      group.appendChild(heading);
+      const table = document.createElement('table');
+      table.className = 'caliber-chip-table';
+      table.innerHTML = '<colgroup><col class="caliber-chip-name-col"><col></colgroup>';
+      const header = table.createTHead().insertRow();
+      const headerCell = document.createElement('th');
+      headerCell.colSpan = 2;
+      headerCell.appendChild(heading);
+      header.appendChild(headerCell);
+      const body = table.createTBody();
 
       const products = sizes.get(size);
       Array.from(products.keys()).sort(collator.compare).forEach(product => {
-        const row = document.createElement('div');
+        const row = body.insertRow();
         row.className = 'caliber-chip-row';
-        const name = document.createElement('div');
+        const name = row.insertCell();
         name.className = 'caliber-chip-name';
         name.textContent = product || '（品名なし）';
         const list = document.createElement('div');
@@ -3237,9 +3255,9 @@
           chip.append(qty, day);
           list.appendChild(chip);
         });
-        row.append(name, list);
-        group.appendChild(row);
+        row.insertCell().appendChild(list);
       });
+      group.appendChild(table);
       report.appendChild(group);
     });
     if (!entries.length) {
