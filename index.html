@@ -187,9 +187,11 @@
     #caliberChipError { margin: 4px 0 0; color: #b91c1c; font-size: .85rem; }
     #caliberChipError:empty { display: none; }
     .caliber-chip-report { font-size: .85rem; color: #0f172a; }
+    .caliber-chip-style { grid-column: 1 / -1; }
+    .caliber-chip-style input[type="color"] { height: 36px; padding: 4px; }
     .caliber-chip-period { margin: 0 0 6px; font-weight: 600; }
     .caliber-chip-heading {
-      margin: 6px 0 0; padding: 2px 6px; border: 1px solid #cbd5e1; background: #eff6ff; font-size: 1em;
+      margin: 6px 0 0; padding: 2px 6px; border: var(--caliber-chip-line-width, 1px) solid #cbd5e1; background: #eff6ff; font-size: 1em;
     }
     .caliber-chip-table { table-layout: fixed; }
     .caliber-chip-table th, .caliber-chip-table td { padding: 0; border: 0; font-size: inherit; }
@@ -197,19 +199,23 @@
     .caliber-chip-table td { vertical-align: top; }
     .caliber-chip-name-col { width: 8rem; }
     .caliber-chip-row {
-      border: 1px solid #cbd5e1; border-top: 0;
+      border: var(--caliber-chip-line-width, 1px) solid #cbd5e1; border-top: 0;
     }
     .caliber-chip-row .caliber-chip-name {
-      padding: 4px 6px; border-right: 1px solid #cbd5e1; font-weight: 600; overflow-wrap: anywhere;
+      padding: 4px 6px; border-right: var(--caliber-chip-line-width, 1px) solid #cbd5e1; font-weight: 600; overflow-wrap: anywhere;
     }
     .caliber-chip-list { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; align-content: start; }
     .caliber-ship-chip {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       box-sizing: border-box; min-width: 4.75em; min-height: 2.65em; padding: 2px 4px;
-      border: 1px solid #94a3b8; white-space: nowrap; line-height: 1.1;
+      border: var(--caliber-chip-line-width, 1px) solid #94a3b8; white-space: nowrap; line-height: 1.1;
     }
-    .caliber-ship-chip strong { font-size: var(--caliber-chip-qty-size, 100%); }
-    .caliber-ship-chip time { font-size: var(--caliber-chip-date-size, 80%); }
+    .caliber-ship-chip strong {
+      font-size: var(--caliber-chip-qty-size, 100%); color: var(--caliber-chip-qty-color, #0f172a);
+    }
+    .caliber-ship-chip time {
+      font-size: var(--caliber-chip-date-size, 80%); color: var(--caliber-chip-date-color, #0f172a);
+    }
 
     /* 印刷設定 */
     .val { font-weight: 400; color: #2563eb; font-size: .8rem; }
@@ -258,11 +264,19 @@
       body.print-preview .caliber-chip-report {
         width: var(--print-page-width); font-size: var(--print-body-font-size);
       }
+      html[data-print-color='mono'] body.print-preview .caliber-chip-report {
+        --caliber-chip-qty-color: #111;
+        --caliber-chip-date-color: #111;
+      }
       body.print-preview .caliber-chip-heading { font-size: var(--print-head-font-size); }
     }
 
     @media print {
-      .caliber-chip-report { font-size: var(--print-body-font-size); }
+      .caliber-chip-report { font-size: var(--print-body-font-size); print-color-adjust: exact; }
+      html[data-print-color='mono'] .caliber-chip-report {
+        --caliber-chip-qty-color: #111;
+        --caliber-chip-date-color: #111;
+      }
       .caliber-chip-period, .caliber-chip-heading { break-after: avoid; }
       .caliber-chip-table thead { display: table-header-group; break-inside: avoid; break-after: avoid; }
       .caliber-chip-heading { margin-top: 0; font-size: var(--print-head-font-size); }
@@ -635,6 +649,25 @@
       <div data-chip-only class="hidden">
         <label for="caliberChipDateSize">チップの日付 <span class="val" id="caliberChipDateSizeVal">80%</span></label>
         <input type="range" id="caliberChipDateSize" min="60" max="180" step="5" value="80">
+      </div>
+      <div data-chip-only class="caliber-chip-style grid hidden">
+        <div>
+          <label for="caliberChipLineWidth">仕切り線の太さ</label>
+          <select id="caliberChipLineWidth">
+            <option value="1">1 px</option>
+            <option value="2">2 px</option>
+            <option value="3">3 px</option>
+            <option value="4">4 px</option>
+          </select>
+        </div>
+        <div>
+          <label for="caliberChipQtyColor">チップの数量の文字色</label>
+          <input type="color" id="caliberChipQtyColor" value="#0f172a">
+        </div>
+        <div>
+          <label for="caliberChipDateColor">チップの日付の文字色</label>
+          <input type="color" id="caliberChipDateColor" value="#0f172a">
+        </div>
       </div>
       <div data-modes="daily monthly">
         <label for="printLeftCol">品名列の幅 <span class="val" id="printLeftColVal">34mm</span></label>
@@ -1079,6 +1112,9 @@
       bodyFontSize: clampNum(document.getElementById('printBodyFontSize').value, 5, 18, 10),
       chipQtySize: document.getElementById('caliberChipQtySize').valueAsNumber,
       chipDateSize: document.getElementById('caliberChipDateSize').valueAsNumber,
+      chipLineWidth: document.getElementById('caliberChipLineWidth').value,
+      chipQtyColor: document.getElementById('caliberChipQtyColor').value,
+      chipDateColor: document.getElementById('caliberChipDateColor').value,
       leftCol: clampNum(document.getElementById('printLeftCol').value, 16, 80, 34),
       qtyCol: clampNum(document.getElementById('printQtyCol').value, 8, 60, 14),
       dueCol: clampNum(document.getElementById('printDueCol').value, 10, 80, 24),
@@ -1103,6 +1139,9 @@
     root.setProperty('--print-body-font-size', cfg.bodyFontSize + 'px');
     root.setProperty('--caliber-chip-qty-size', cfg.chipQtySize + '%');
     root.setProperty('--caliber-chip-date-size', cfg.chipDateSize + '%');
+    root.setProperty('--caliber-chip-line-width', cfg.chipLineWidth + 'px');
+    root.setProperty('--caliber-chip-qty-color', cfg.chipQtyColor);
+    root.setProperty('--caliber-chip-date-color', cfg.chipDateColor);
     // mm指定だと端数pxになり印刷時に切り上げられてはみ出すため、整数pxで指定する
     root.setProperty('--print-left-col', mmToPx(cfg.leftCol) + 'px');
     root.setProperty('--print-qty-col', mmToPx(cfg.qtyCol) + 'px');
@@ -3722,6 +3761,9 @@
       printBodyFontSize: document.getElementById('printBodyFontSize').value,
       caliberChipQtySize: document.getElementById('caliberChipQtySize').value,
       caliberChipDateSize: document.getElementById('caliberChipDateSize').value,
+      caliberChipLineWidth: document.getElementById('caliberChipLineWidth').value,
+      caliberChipQtyColor: document.getElementById('caliberChipQtyColor').value,
+      caliberChipDateColor: document.getElementById('caliberChipDateColor').value,
       printLeftCol: document.getElementById('printLeftCol').value,
       printQtyCol: document.getElementById('printQtyCol').value,
       printDueCol: document.getElementById('printDueCol').value,
@@ -3838,6 +3880,9 @@
     applyValue('printBodyFontSize', isBlank(s.printBodyFontSize) ? s.printFontSize : s.printBodyFontSize, '10');
     applyValue('caliberChipQtySize', s.caliberChipQtySize, '100');
     applyValue('caliberChipDateSize', s.caliberChipDateSize, '80');
+    applySelect('caliberChipLineWidth', s.caliberChipLineWidth, '1');
+    document.getElementById('caliberChipQtyColor').value = safeColor(s.caliberChipQtyColor, '#0f172a');
+    document.getElementById('caliberChipDateColor').value = safeColor(s.caliberChipDateColor, '#0f172a');
     applyValue('printLeftCol', s.printLeftCol, '34');
     applyValue('printQtyCol', s.printQtyCol, '14');
     applyValue('printDueCol', s.printDueCol, '24');
@@ -4822,10 +4867,10 @@
   });
   document.getElementById('skipWeekend').addEventListener('change', saveAppState);
 
-  ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'caliberChipQtySize', 'caliberChipDateSize', 'printLeftCol', 'printQtyCol', 'printDueCol', 'printMargin', 'printSafety'].forEach(id => {
+  ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'caliberChipQtySize', 'caliberChipDateSize', 'caliberChipQtyColor', 'caliberChipDateColor', 'printLeftCol', 'printQtyCol', 'printDueCol', 'printMargin', 'printSafety'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => { applyPrintSettings(); saveAppState(); });
   });
-  ['printPaper', 'printColorMode', 'printWrapDays', 'printWrapMonths'].forEach(id => {
+  ['printPaper', 'printColorMode', 'printWrapDays', 'printWrapMonths', 'caliberChipLineWidth'].forEach(id => {
     document.getElementById(id).addEventListener('change', () => { applyPrintSettings(); saveAppState(); });
   });
   document.getElementById('printPreview').addEventListener('change', () => { applyPrintSettings(); saveAppState(); });
