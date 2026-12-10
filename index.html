@@ -600,6 +600,17 @@
       </div>
     </div>
     <p class="hint">「JSON読込」は全内容を置き換えます。「JSONから選んで読込」はファイルの中身を確認し、休日・工程・注文表ごとに追加または置換できます。「受注JSON追加」はExcelの変換VBAで作った明細を、表示中の取引先へ追加します。</p>
+    <details style="margin-top:8px;">
+      <summary>指定日以前のデータを削除</summary>
+      <p class="hint" id="deleteThroughScope"></p>
+      <div class="row" style="margin-top:8px;">
+        <div>
+          <label for="deleteThroughDate">削除対象の最終日（当日を含む）</label>
+          <input type="date" id="deleteThroughDate" aria-describedby="deleteThroughScope">
+        </div>
+        <button type="button" id="deleteThrough" class="danger">対象を確認して削除</button>
+      </div>
+    </details>
     <div class="fit-note" id="printFit"></div>
     <div class="status" id="status"></div>
 
@@ -2772,8 +2783,16 @@
     return getDisplayMode() === 'caliber' && document.getElementById('caliberView').value === 'chips';
   }
 
+  const DELETE_THROUGH_SCOPE = {
+    daily: '日次の固定日注文を、出荷日で判定します。繰り返し注文と出荷日未入力の注文は残ります。',
+    monthly: '月次タスクを、指定日の月以前に開始したタスクで判定します。対象タスクの今後の繰り返し予定も削除されます。',
+    caliber: '外径別の全取引先の明細を、出荷予定日で判定します。表示の絞り込みにかかわらず削除対象になります。',
+    generic: '汎用集計表の全分類の明細を、表示日で判定します。表示の絞り込みにかかわらず削除対象になります。'
+  };
+
   function updateDisplayModeUI() {
     const mode = getDisplayMode();
+    document.getElementById('deleteThroughScope').textContent = DELETE_THROUGH_SCOPE[mode];
     const chips = isCaliberChipView();
     [].slice.call(document.querySelectorAll('[data-modes]')).forEach(el => {
       const modes = String(el.dataset.modes || '').split(/\s+/).filter(Boolean);
@@ -4675,6 +4694,72 @@
     saveAppState();
   });
 
+  function deleteDataThroughDate() {
+    const dateInput = document.getElementById('deleteThroughDate');
+    const cutoff = normalizeMergeDate(dateInput.value);
+    if (!cutoff) {
+      showStatus('削除対象の最終日を指定してください。', true);
+      dateInput.focus();
+      return;
+    }
+
+    const mode = getDisplayMode();
+    const deletions = [];
+    const scheduleRows = mode === 'daily' || mode === 'monthly';
+    if (scheduleRows) {
+      const daily = mode === 'daily';
+      const tbody = daily ? ordersTbody : maintenanceTbody;
+      const selector = daily ? '.order-due' : '.maintenance-start';
+      const limit = daily ? cutoff : cutoff.slice(0, 7);
+      for (const row of tbody.rows) {
+        if (daily && getRowSchedule(row).mode === 'recurring') continue;
+        const value = row.querySelector(selector).value;
+        if (value.length === limit.length && value <= limit) deletions.push(() => row.remove());
+      }
+    } else {
+      const holidaySet = parseHolidaySet();
+      tabData().forEach(customer => {
+        customer.diameters.forEach(diameter => {
+          const items = diameter.items;
+          for (let index = items.length - 1; index >= 0; index--) {
+            const date = normalizeMergeDate(caliberDisplayDate(items[index], holidaySet));
+            if (date && date <= cutoff) deletions.push(() => items.splice(index, 1));
+          }
+        });
+      });
+    }
+
+    if (!deletions.length) {
+      showStatus(cutoff + ' 以前の削除対象はありません。');
+      return;
+    }
+    if (!window.confirm(DELETE_THROUGH_SCOPE[mode] + '\n' + cutoff +
+      ' までの対象 ' + deletions.length + '件を削除します。よろしいですか？')) return;
+
+    deletions.forEach(remove => remove());
+    if (mode === 'daily') {
+      if (!ordersTbody.rows.length) addOrderRow({ patternName: document.getElementById('loadPattern').value || '標準' });
+      refreshIndices(ordersTbody, '.order-index');
+    } else if (mode === 'monthly') {
+      if (!maintenanceTbody.rows.length) addMaintenanceTaskRow();
+      refreshIndices(maintenanceTbody, '.maintenance-index');
+    } else {
+      renderCaliberUI();
+    }
+
+    saveAppState();
+    const summary = cutoff + ' までの対象 ' + deletions.length + '件を削除しました。';
+    try {
+      generate();
+      showStatus(summary);
+    } catch (e) {
+      resultEl.textContent = '一覧を更新できませんでした。' + e.message;
+      setResultTitle('');
+      showStatus(summary + ' ' + e.message, true);
+    }
+  }
+
+  document.getElementById('deleteThrough').addEventListener('click', deleteDataThroughDate);
   document.getElementById('generate').addEventListener('click', () => {
     try { generate(); } catch (e) { showStatus(e.message, true); }
   });
