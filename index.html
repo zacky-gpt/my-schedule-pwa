@@ -374,6 +374,18 @@
         <label for="caliberChipEnd">出荷予定日の終了日</label>
         <input type="date" id="caliberChipEnd" aria-describedby="caliberChipError">
       </div>
+      <div data-chip-only class="hidden">
+        <label for="caliberChipOrder">チップ内の上下順</label>
+        <select id="caliberChipOrder">
+          <option value="qty-first">本数が上・日付が下</option>
+          <option value="date-first">日付が上・本数が下</option>
+        </select>
+      </div>
+      <div data-chip-only class="hidden">
+        <label class="inline"><input type="checkbox" id="caliberChipMonthly"> 指定日以降を月別にまとめる</label>
+        <label for="caliberChipMonthlyFrom">月別集約の開始日（当日を含む）</label>
+        <input type="date" id="caliberChipMonthlyFrom" disabled>
+      </div>
       <div data-chip-only class="caliber-chip-presets hidden" id="caliberChipPresets">
         <button type="button" class="secondary" data-days="7">7日間</button>
         <button type="button" class="secondary" data-days="14">14日間</button>
@@ -3226,6 +3238,10 @@
   function generateCaliberChips() {
     const startInput = document.getElementById('caliberChipStart');
     const endInput = document.getElementById('caliberChipEnd');
+    const monthlyFromInput = document.getElementById('caliberChipMonthlyFrom');
+    monthlyFromInput.disabled = !document.getElementById('caliberChipMonthly').checked;
+    const monthlyFrom = monthlyFromInput.disabled ? '' : monthlyFromInput.value;
+    const dateFirst = document.getElementById('caliberChipOrder').value === 'date-first';
     const start = startInput.value;
     const end = endInput.value;
     const startTime = startInput.valueAsNumber;
@@ -3251,7 +3267,7 @@
     const period = document.createElement('p');
     period.className = 'caliber-chip-period';
     period.textContent = '対象期間：' + (start || end ? (start || '指定なし') + ' ～ ' + (end || '指定なし') : '全期間') +
-      ' ／ ' + customerLabel;
+      ' ／ ' + customerLabel + (monthlyFrom ? ' ／ ' + monthlyFrom + ' 以降は月別集約' : '');
     report.appendChild(period);
 
     // 従来表示と同じ出荷予定日を使う。日付の比較には年を含める。
@@ -3263,12 +3279,14 @@
     }, customer, parseHolidaySet());
 
     const sizes = new Map();
-    entries.forEach(entry => {
+    // 日付順に集計キーを挿入し、同月の日別チップが月別チップより先に並ぶようにする。
+    entries.sort((a, b) => a.date.localeCompare(b.date)).forEach(entry => {
       if (!sizes.has(entry.size)) sizes.set(entry.size, new Map());
       const products = sizes.get(entry.size);
       if (!products.has(entry.length)) products.set(entry.length, new Map());
       const dates = products.get(entry.length);
-      dates.set(entry.date, (dates.get(entry.date) || 0) + qtyNumber(entry.qty));
+      const date = monthlyFrom && entry.date >= monthlyFrom ? entry.date.slice(0, 7) : entry.date;
+      dates.set(date, (dates.get(date) || 0) + qtyNumber(entry.qty));
     });
 
     const collator = new Intl.Collator('ja', { numeric: true });
@@ -3301,16 +3319,16 @@
         list.className = 'caliber-chip-list';
 
         const dates = products.get(product);
-        Array.from(dates.keys()).sort().forEach(date => {
+        dates.forEach((total, date) => {
           const chip = document.createElement('div');
           chip.className = 'caliber-ship-chip';
           const qty = document.createElement('strong');
-          qty.textContent = withUnit(dates.get(date), units.qty);
+          qty.textContent = withUnit(total, units.qty);
           const day = document.createElement('time');
           day.dateTime = date;
-          day.textContent = shortDateLabel(date);
+          day.textContent = date.length === 7 ? Number(date.slice(5)) + '月' : shortDateLabel(date);
           day.title = date;
-          chip.append(qty, day);
+          chip.append(...(dateFirst ? [day, qty] : [qty, day]));
           list.appendChild(chip);
         });
         row.insertCell().appendChild(list);
@@ -3795,6 +3813,9 @@
       hiddenCaliberLengths: Array.from(hiddenCaliberLengths),
       caliberChipStart: document.getElementById('caliberChipStart').value,
       caliberChipEnd: document.getElementById('caliberChipEnd').value,
+      caliberChipOrder: document.getElementById('caliberChipOrder').value,
+      caliberChipMonthly: document.getElementById('caliberChipMonthly').checked,
+      caliberChipMonthlyFrom: document.getElementById('caliberChipMonthlyFrom').value,
       caliberStartMonth: document.getElementById('caliberStartMonth').value,
       caliberMonths: document.getElementById('caliberMonths').value,
       caliberCustomer: document.getElementById('caliberCustomer').value,
@@ -3869,6 +3890,9 @@
       ? s.hiddenCaliberLengths.filter(value => typeof value === 'string') : []);
     document.getElementById('caliberChipStart').value = s.caliberChipStart || '';
     document.getElementById('caliberChipEnd').value = s.caliberChipEnd || '';
+    applySelect('caliberChipOrder', s.caliberChipOrder, 'qty-first');
+    document.getElementById('caliberChipMonthly').checked = s.caliberChipMonthly === true;
+    document.getElementById('caliberChipMonthlyFrom').value = s.caliberChipMonthlyFrom || '';
     applyValue('caliberStartMonth', s.caliberStartMonth, monthValue(now));
     applyValue('caliberMonths', s.caliberMonths, '1');
     applyValue('caliberMaxCols', s.caliberMaxCols, '12');
@@ -4908,7 +4932,7 @@
     }
     saveAppState();
   });
-  ['caliberChipStart', 'caliberChipEnd'].forEach(id => {
+  ['caliberChipStart', 'caliberChipEnd', 'caliberChipOrder', 'caliberChipMonthly', 'caliberChipMonthlyFrom'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => {
       generateCaliberChips();
       saveAppState();
