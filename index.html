@@ -936,7 +936,6 @@
   let hiddenCaliberLengths = new Set();
   let transferSourceMode = 'caliber';
   let selectiveImportData = null;
-  let selectiveImportSourceName = '';
   const SESSION_CACHE_KEY = 'scheduler-session-cache-v1';
   const DATA_VERSION = 5;
 
@@ -1232,12 +1231,10 @@
     const mode = getDisplayMode();
     if (mode === 'daily') return ordersTbody.querySelectorAll('tr').length;
     const seen = new Set();
-    let count = 0;
-    collectMaintenanceTasksForState().forEach((task, index) => {
-      const key = task.itemName ? 'name:' + task.itemName : 'index:' + index;
-      if (!seen.has(key)) { seen.add(key); count += 1; }
+    maintenanceTbody.querySelectorAll('.maintenance-item').forEach((input, index) => {
+      seen.add(input.value.trim() || index);
     });
-    return count;
+    return seen.size;
   }
 
   function measurePrintHeight(cfg) {
@@ -1324,33 +1321,33 @@
   function autoFitPrintHeight() {
     const cfg = getPrintConfig();
     const h = measurePrintHeight(cfg);
-    const availablePx = Math.floor(h.available / MM_PER_PX) - STACK_GAP_PX * (h.stacks - 1);
-    const perStackPx = availablePx / h.stacks - TABLE_BORDER_PX;
+    const availablePx = Math.floor(h.available / MM_PER_PX) - STACK_GAP_PX * (h.perPageStacks - 1);
+    const perStackPx = Math.floor(availablePx / h.perPageStacks) - TABLE_BORDER_PX;
     const ratio = cfg.headHeight / cfg.bodyHeight;
-    const bodyPx = Math.floor(perStackPx / (h.headRows * ratio + h.bodyRows));
-    if (!Number.isFinite(bodyPx) || bodyPx < 14) {
-      document.getElementById('printBodyHeight').value = 14;
-      document.getElementById('printHeadHeight').value = 12;
-      applyPrintSettings();
-      saveAppState();
-      showStatus('行数が多すぎて1枚に収まりません。行を減らすか、用紙サイズを大きくしてください。', true);
-      return;
-    }
-    const body = Math.min(72, bodyPx);
-    const head = Math.max(12, Math.min(72, Math.round(body * ratio)));
+    // 見出しの丸めや最低サイズを含め、実際に入る整数の行高を選ぶ。
+    const headFor = body => Math.max(12, Math.min(72, Math.round(body * ratio)));
+    let body = 72;
+    while (body > 14 && h.headRows * headFor(body) + h.bodyRows * body > perStackPx) body--;
+    const maxHead = Math.floor((perStackPx - h.bodyRows * body) / h.headRows);
+    const head = Math.max(12, Math.min(headFor(body), maxHead));
     document.getElementById('printBodyHeight').value = body;
     document.getElementById('printHeadHeight').value = head;
     applyPrintSettings();
     saveAppState();
-    showStatus('本文行を ' + body + 'px / 見出し行を ' + head + 'px に自動調整しました（' + h.bodyRows + '行 × ' + h.stacks + '段）。');
+    if (maxHead < 12) {
+      showStatus('行数が多すぎて1枚に収まりません。行を減らすか、用紙サイズを大きくしてください。', true);
+      return;
+    }
+    showStatus('本文行を ' + body + 'px / 見出し行を ' + head + 'px に自動調整しました（' + h.bodyRows + '行 × ' + h.perPageStacks + '段）。');
   }
 
   /* ===== 営業日計算 ===== */
+  function splitHolidayText(value) {
+    return String(value || '').split(/\n+/).map(v => v.trim()).filter(Boolean);
+  }
+
   function parseHolidaySet() {
-    const raw = document.getElementById('holidayList').value;
-    const set = new Set();
-    raw.split(/\n+/).map(v => v.trim()).filter(Boolean).forEach(v => set.add(v));
-    return set;
+    return new Set(splitHolidayText(document.getElementById('holidayList').value));
   }
 
   function addHolidayFromPicker() {
@@ -1359,7 +1356,7 @@
     const value = input.value;
     if (!value) return;
     const area = document.getElementById('holidayList');
-    const lines = area.value.split(/\n+/).map(v => v.trim()).filter(Boolean);
+    const lines = splitHolidayText(area.value);
     if (!lines.includes(value)) {
       lines.push(value);
       lines.sort();
@@ -1381,13 +1378,6 @@
     const out = new Date(date);
     out.setDate(out.getDate() - 1);
     while (!isWorkingDay(out, skipWeekend, holidaySet)) out.setDate(out.getDate() - 1);
-    return out;
-  }
-
-  function nextWorkingDay(date, skipWeekend, holidaySet) {
-    const out = new Date(date);
-    out.setDate(out.getDate() + 1);
-    while (!isWorkingDay(out, skipWeekend, holidaySet)) out.setDate(out.getDate() + 1);
     return out;
   }
 
@@ -1493,7 +1483,22 @@
     presetTarget = null;
   }
 
-  /* ===== 工程（作業手順） ===== */
+
+  function bindRowColor(tr, color, onChange) {
+    const input = tr.querySelector('input[type="color"]');
+    const preview = tr.querySelector('.color-preview');
+    input.value = color;
+    paintColorControl(input, preview);
+    input.addEventListener('input', () => {
+      paintColorControl(input, preview);
+      onChange();
+    });
+    tr.querySelector('.preset-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      openColorPresets(e.currentTarget, input, preview, onChange);
+    });
+  }
+
   function addStepRow(step) {
     const data = normalizeStep(step);
     const tr = document.createElement('tr');
@@ -1508,13 +1513,10 @@
 
     tr.querySelector('.step-name').value = data.name;
     tr.querySelector('.step-days').value = data.days;
-    const colorInput = tr.querySelector('.step-color');
-    const colorPreview = tr.querySelector('.color-preview');
-    colorInput.value = data.color;
     tr.querySelector('.step-fill').value = data.fill;
     tr.querySelector('.step-label').value = data.label;
 
-    const onStepChange = () => { renderLegend(); saveAppState(); };
+    const onStepChange = () => { renderLegend(true); saveAppState(); };
     tr.querySelector('.del-step').addEventListener('click', () => {
       tr.remove();
       refreshIndices(stepsTbody, '.step-index');
@@ -1523,24 +1525,15 @@
     tr.querySelector('.move-up').addEventListener('click', () => moveRow(tr, -1, stepsTbody, '.step-index', onStepChange));
     tr.querySelector('.move-down').addEventListener('click', () => moveRow(tr, 1, stepsTbody, '.step-index', onStepChange));
 
-    paintColorControl(colorInput, colorPreview);
-    const onColorChange = () => {
-      paintColorControl(colorInput, colorPreview);
-      onStepChange();
-    };
-    colorInput.addEventListener('input', onColorChange);
-    colorInput.addEventListener('change', onColorChange);
-    tr.querySelector('.preset-btn').addEventListener('click', e => {
-      e.stopPropagation();
-      openColorPresets(e.currentTarget, colorInput, colorPreview, onStepChange);
-    });
-    tr.querySelector('.step-fill').addEventListener('change', onStepChange);
+    const updateAppearance = () => { renderLegend(); scheduleSave(); };
+    bindRowColor(tr, data.color, updateAppearance);
+    tr.querySelector('.step-fill').addEventListener('change', updateAppearance);
     tr.querySelector('.step-label').addEventListener('change', saveAppState);
-    tr.querySelector('.step-name').addEventListener('input', onStepChange);
-    tr.querySelector('.step-days').addEventListener('input', onStepChange);
+    tr.querySelector('.step-name').addEventListener('input', () => { renderLegend(true); scheduleSave(); });
+    tr.querySelector('.step-days').addEventListener('input', updateAppearance);
 
     stepsTbody.appendChild(tr);
-    refreshIndices(stepsTbody, '.step-index');
+    tr.querySelector('.step-index').textContent = stepsTbody.rows.length;
   }
 
   function collectSteps() {
@@ -1559,10 +1552,17 @@
     try { return collectSteps(); } catch (e) { return []; }
   }
 
-  function renderLegend() {
-    ordersTbody.querySelectorAll('tr').forEach(tr => refreshCompletedStepOptions(tr));
+  function renderLegend(updateCompletions = false) {
     const legend = document.getElementById('legend');
     const steps = collectStepsSafe();
+    if (updateCompletions) {
+      const options = orderOptions(steps);
+      for (const row of ordersTbody.rows) {
+        if (row.querySelector('.order-pattern').value === options.active) {
+          refreshCompletedStepOptions(row, undefined, options);
+        }
+      }
+    }
     legend.innerHTML = '';
     steps.forEach((s, i) => {
       const span = document.createElement('span');
@@ -1587,7 +1587,6 @@
 
   function savePatterns(map) {
     appData.patterns = normalizePatternMap(map);
-    persistSessionCache();
   }
 
   function refreshPatternSelect(selected) {
@@ -1710,7 +1709,7 @@
   }
 
   /* ===== 注文行 ===== */
-  function addOrderRow(order) {
+  function addOrderRow(order, options = orderOptions(), index = ordersTbody.rows.length + 1) {
     const data = normalizeOrder(order);
     const tr = document.createElement('tr');
     tr.innerHTML = '<td class="order-index"></td>' +
@@ -1729,23 +1728,21 @@
     tr.querySelector('.del-order').addEventListener('click', () => {
       tr.remove();
       refreshIndices(ordersTbody, '.order-index');
-      saveAppState();
+      saveRows();
     });
     tr.querySelector('.move-up').addEventListener('click', () => moveRow(tr, -1, ordersTbody, '.order-index', saveAppState));
     tr.querySelector('.move-down').addEventListener('click', () => moveRow(tr, 1, ordersTbody, '.order-index', saveAppState));
-    tr.querySelector('.order-product').addEventListener('input', saveAppState);
-    tr.querySelector('.order-qty').addEventListener('input', saveAppState);
+    tr.querySelector('.order-product').addEventListener('input', scheduleSave);
+    tr.querySelector('.order-qty').addEventListener('input', scheduleSave);
     tr.querySelector('.order-due').addEventListener('change', saveAppState);
     tr.querySelector('.order-pattern').addEventListener('change', () => { refreshCompletedStepOptions(tr, ''); saveAppState(); });
     tr.querySelector('.order-completed').addEventListener('change', saveAppState);
     tr.querySelector('.order-schedule-btn').addEventListener('click', () => openScheduleModal(tr));
 
-    ordersTbody.appendChild(tr);
     setRowSchedule(tr, data.schedule);
-    refreshOrderPatternOptions();
-    setOrderPatternValue(tr.querySelector('.order-pattern'), data.patternName);
-    refreshCompletedStepOptions(tr, data.completedStep);
-    refreshIndices(ordersTbody, '.order-index');
+    fillOrderOptions(tr, data.patternName, data.completedStep, options);
+    tr.querySelector('.order-index').textContent = index;
+    ordersTbody.appendChild(tr);
   }
 
   function setOrderPatternValue(select, requested) {
@@ -1773,50 +1770,68 @@
     });
   }
 
-  function refreshCompletedStepOptions(tr, requested) {
+  // 一括更新中は同じ工程表と選択肢を再利用する。編集後には持ち越さない。
+  function orderOptions(draft = collectStepsSafe()) {
+    const patterns = document.createDocumentFragment();
+    Object.keys(loadPatterns()).sort().forEach(name => patterns.appendChild(new Option(name, name)));
+    return { active: document.getElementById('loadPattern').value, draft, patterns, completions: new Map() };
+  }
+
+  function refreshCompletedStepOptions(tr, requested, options = orderOptions()) {
     const select = tr.querySelector('.order-completed');
     const keep = requested === undefined ? select.value : requested;
     const pattern = tr.querySelector('.order-pattern').value;
-    const draft = collectStepsSafe();
-    const steps = pattern === document.getElementById('loadPattern').value && draft.length
-      ? draft : (loadPatterns()[pattern] || []);
-    const keys = completionKeys(steps);
-    select.innerHTML = '';
-    select.add(new Option('未完了', ''));
-    // 登録は逆算順なので、選択肢は実際の作業順に並べる。
-    for (let i = steps.length - 1; i >= 0; i--) {
-      select.add(new Option((steps[i].name || '工程' + (i + 1)) + ' まで完了', keys[i]));
+    if (!options.completions.has(pattern)) {
+      const steps = pattern === options.active && options.draft.length
+        ? options.draft : (loadPatterns()[pattern] || []);
+      const keys = completionKeys(steps);
+      const choices = document.createDocumentFragment();
+      choices.appendChild(new Option('未完了', ''));
+      // 登録は逆算順なので、選択肢は実際の作業順に並べる。
+      for (let i = steps.length - 1; i >= 0; i--) {
+        choices.appendChild(new Option((steps[i].name || '工程' + (i + 1)) + ' まで完了', keys[i]));
+      }
+      options.completions.set(pattern, choices);
     }
-    select.value = keys.includes(keep) ? keep : '';
+    select.replaceChildren(options.completions.get(pattern).cloneNode(true));
+    select.value = keep || '';
+    if (select.selectedIndex < 0) select.value = '';
+  }
+
+  function fillOrderOptions(tr, pattern, completed, options) {
+    const select = tr.querySelector('.order-pattern');
+    select.replaceChildren(options.patterns.cloneNode(true));
+    setOrderPatternValue(select, pattern);
+    refreshCompletedStepOptions(tr, completed, options);
   }
 
   function refreshOrderPatternOptions() {
-    const map = loadPatterns();
-    const names = Object.keys(map).sort();
-    [].slice.call(ordersTbody.querySelectorAll('.order-pattern')).forEach(sel => {
-      const keep = sel.value;
-      sel.innerHTML = '';
-      names.forEach(name => {
-        const opt = document.createElement('option');
-        opt.value = name;
-        opt.textContent = name;
-        sel.appendChild(opt);
-      });
-      if (keep) setOrderPatternValue(sel, keep);
-      else if (names.length) sel.value = names[0];
-      refreshCompletedStepOptions(sel.closest('tr'));
-    });
+    if (!ordersTbody.rows.length) return;
+    const options = orderOptions();
+    for (const tr of ordersTbody.rows) {
+      fillOrderOptions(tr, tr.querySelector('.order-pattern').value, undefined, options);
+    }
   }
 
-  function collectOrdersForState() {
-    return [].slice.call(ordersTbody.querySelectorAll('tr')).map(tr => ({
+  function appendOrderRows(orders) {
+    const options = orderOptions();
+    const first = ordersTbody.rows.length + 1;
+    orders.forEach((order, i) => addOrderRow(order, options, first + i));
+  }
+
+  function readOrderRow(tr) {
+    return {
       product: tr.querySelector('.order-product').value.trim(),
       qty: tr.querySelector('.order-qty').value.trim(),
       dueDate: tr.querySelector('.order-due').value,
       patternName: tr.querySelector('.order-pattern').value,
       completedStep: tr.querySelector('.order-completed').value,
       schedule: getRowSchedule(tr)
-    }));
+    };
+  }
+
+  function collectOrdersForState() {
+    return Array.from(ordersTbody.rows, readOrderRow);
   }
 
   function collectOrders() {
@@ -1905,39 +1920,26 @@
     tr.querySelector('.maintenance-task').value = data.taskName;
     tr.querySelector('.maintenance-start').value = data.startMonth;
     tr.querySelector('.maintenance-interval').value = data.intervalMonths;
-    const colorInput = tr.querySelector('.maintenance-color');
-    const colorPreview = tr.querySelector('.color-preview');
-    colorInput.value = data.color;
     tr.querySelector('.maintenance-fill').value = data.fill;
     tr.querySelector('.maintenance-label').value = data.label;
 
     tr.querySelector('.del-maintenance').addEventListener('click', () => {
       tr.remove();
       refreshIndices(maintenanceTbody, '.maintenance-index');
-      saveAppState();
+      saveRows();
     });
     tr.querySelector('.move-up').addEventListener('click', () => moveRow(tr, -1, maintenanceTbody, '.maintenance-index', saveAppState));
     tr.querySelector('.move-down').addEventListener('click', () => moveRow(tr, 1, maintenanceTbody, '.maintenance-index', saveAppState));
 
-    paintColorControl(colorInput, colorPreview);
-    const onColorChange = () => {
-      paintColorControl(colorInput, colorPreview);
-      saveAppState();
-    };
-    colorInput.addEventListener('input', onColorChange);
-    colorInput.addEventListener('change', onColorChange);
-    tr.querySelector('.preset-btn').addEventListener('click', e => {
-      e.stopPropagation();
-      openColorPresets(e.currentTarget, colorInput, colorPreview, saveAppState);
-    });
-    ['.maintenance-item', '.maintenance-qty', '.maintenance-task', '.maintenance-start', '.maintenance-interval', '.maintenance-fill', '.maintenance-label'].forEach(sel => {
-      const el = tr.querySelector(sel);
-      el.addEventListener('input', saveAppState);
-      el.addEventListener('change', saveAppState);
+    bindRowColor(tr, data.color, scheduleSave);
+    tr.addEventListener('input', e => {
+      if (e.target.type === 'color') return;
+      if (e.target.matches('.maintenance-item')) updatePrintFit();
+      scheduleSave();
     });
 
     maintenanceTbody.appendChild(tr);
-    refreshIndices(maintenanceTbody, '.maintenance-index');
+    tr.querySelector('.maintenance-index').textContent = maintenanceTbody.rows.length;
   }
 
   function collectMaintenanceTasksForState() {
@@ -2034,15 +2036,21 @@
 
   function openHolidayCalendar() {
     const area = document.getElementById('holidayList');
-    const current = () => area.value.split(/\n+/).map(v => v.trim()).filter(Boolean);
+    const current = () => splitHolidayText(area.value);
     openCalendarModal({
       title: '休日をまとめて追加',
       fields: [],
       registered: current(),
       onApply: dates => {
         const list = current();
-        let added = 0;
-        dates.forEach(date => { if (list.indexOf(date) < 0) { list.push(date); added += 1; } });
+        const seen = new Set(list);
+        const before = list.length;
+        for (const date of dates) {
+          if (seen.has(date)) continue;
+          seen.add(date);
+          list.push(date);
+        }
+        const added = list.length - before;
         list.sort();
         area.value = list.join('\n');
         saveAppState();
@@ -2171,8 +2179,8 @@
     return el && el.value ? el.value : fallback;
   }
 
-  function tabProfile() {
-    if (tabMode() === 'caliber') return CALIBER_PROFILE;
+  function tabProfile(mode = tabMode()) {
+    if (mode === 'caliber') return CALIBER_PROFILE;
     return {
       title: '汎用集計表',
       labels: {
@@ -2333,38 +2341,69 @@
 
   function renderCaliberUI() {
     applyTabModeLabels();
+    renderCaliberTabSelection();
+    if (tabMode() === 'caliber') renderCaliberVisibility();
+  }
+
+  // タブの選択だけなら、全明細の再集計や表示対象リストの作り直しは不要。
+  function renderCaliberTabSelection() {
     renderCaliberCustomerTabs();
     renderCaliberDiameterTabs();
     renderCaliberItems();
     refreshCaliberCustomerSelect();
-    if (getDisplayMode() === 'caliber') renderCaliberVisibility();
+  }
+
+  function refreshCaliberDetails() {
+    const customer = activeCustomer();
+    const diameter = activeDiameter();
+    const groupCount = document.querySelector('#caliberCustomerTabs .tab.active .tab-count');
+    const sizeCount = document.querySelector('#caliberDiameterTabs .tab.active .tab-count');
+    if (groupCount && customer) groupCount.textContent = '(' + countCaliberItems(customer) + ')';
+    if (sizeCount && diameter) sizeCount.textContent = '(' + diameter.items.length + ')';
+    renderCaliberItems();
+    if (tabMode() === 'caliber') renderCaliberVisibility();
+  }
+
+  function selectTab(bar, button) {
+    const previous = bar.querySelector('.tab.active');
+    if (previous) previous.classList.remove('active');
+    button.classList.add('active');
   }
 
   function renderCaliberCustomerTabs() {
     const bar = document.getElementById('caliberCustomerTabs');
-    const tools = document.getElementById('caliberCustomerTools');
     bar.innerHTML = '';
-    tools.innerHTML = '';
 
     const L = tabProfile().labels;
     const list = tabData();
     const idx = tabIndices();
     list.forEach((customer, index) => {
-      bar.appendChild(makeTabButton(customer.name || '(名称なし)', index === idx.customer, () => {
+      bar.appendChild(makeTabButton(customer.name || '(名称なし)', index === idx.customer, event => {
         idx.customer = index;
         idx.diameter = 0;
-        renderCaliberUI();
+        selectTab(bar, event.currentTarget);
+        renderCustomerTools();
+        renderCaliberDiameterTabs();
+        renderCaliberItems();
       }, customer.color, countCaliberItems(customer)));
     });
     bar.appendChild(makeTabAdder(L.group + '名', name => {
       list.push(normalizeCaliberCustomer({ name }, list.length));
       idx.customer = list.length - 1;
       idx.diameter = 0;
-      renderCaliberUI();
+      renderCaliberTabSelection();
       saveAppState();
       showStatus(L.group + '「' + name + '」のタブを作成しました。');
     }));
+    renderCustomerTools();
+  }
 
+  function renderCustomerTools() {
+    const tools = document.getElementById('caliberCustomerTools');
+    tools.replaceChildren();
+    const L = tabProfile().labels;
+    const list = tabData();
+    const idx = tabIndices();
     const customer = activeCustomer();
     if (!customer) {
       const note = document.createElement('span');
@@ -2380,14 +2419,13 @@
     color.value = customer.color;
     const applyColor = () => {
       customer.color = color.value;
-      color.style.background = color.value;
-      color.style.borderColor = color.value;
-      renderCaliberCustomerTabs();
+      paintColorControl(color);
+      const dot = document.querySelector('#caliberCustomerTabs .tab.active .tab-dot');
+      if (dot) dot.style.background = color.value;
       saveAppState();
     };
     color.addEventListener('change', applyColor);
-    color.style.background = customer.color;
-    color.style.borderColor = customer.color;
+    paintColorControl(color);
     tools.appendChild(color);
     tools.appendChild(smallButton('🎨', 'secondary preset-btn', e => {
       e.stopPropagation();
@@ -2404,7 +2442,7 @@
       const next = window.prompt(L.group + '名を入力してください。', customer.name);
       if (next == null) return;
       customer.name = next.trim();
-      renderCaliberUI();
+      renderCaliberTabSelection();
       saveAppState();
     }));
     tools.appendChild(smallButton('この' + L.group + 'を削除', 'danger', () => {
@@ -2420,11 +2458,10 @@
 
   function renderCaliberDiameterTabs() {
     const bar = document.getElementById('caliberDiameterTabs');
-    const tools = document.getElementById('caliberDiameterTools');
     bar.innerHTML = '';
-    tools.innerHTML = '';
     const customer = activeCustomer();
     if (!customer) {
+      document.getElementById('caliberDiameterTools').replaceChildren();
       document.getElementById('caliberPanel').classList.add('hidden');
       return;
     }
@@ -2435,19 +2472,31 @@
     const idx = tabIndices();
     const sizeText = size => withUnit(size || '?', profile.units.size);
     customer.diameters.forEach((diameter, index) => {
-      bar.appendChild(makeTabButton(sizeText(diameter.size), index === idx.diameter, () => {
+      bar.appendChild(makeTabButton(sizeText(diameter.size), index === idx.diameter, event => {
         idx.diameter = index;
-        renderCaliberUI();
+        selectTab(bar, event.currentTarget);
+        renderDiameterTools();
+        renderCaliberItems();
       }, null, diameter.items.length));
     });
     bar.appendChild(makeTabAdder(L.size, size => {
       customer.diameters.push(normalizeCaliberDiameter({ size }));
       idx.diameter = customer.diameters.length - 1;
-      renderCaliberUI();
+      renderCaliberDiameterTabs();
+      renderCaliberItems();
       saveAppState();
       showStatus(L.size + ' ' + sizeText(size) + ' のタブを作成しました。');
     }));
+    renderDiameterTools();
+  }
 
+  function renderDiameterTools() {
+    const tools = document.getElementById('caliberDiameterTools');
+    tools.replaceChildren();
+    const customer = activeCustomer();
+    const idx = tabIndices();
+    const profile = tabProfile();
+    const L = profile.labels;
     const diameter = activeDiameter();
     if (!diameter) {
       const note = document.createElement('span');
@@ -2460,14 +2509,16 @@
       const next = window.prompt(L.size + 'を入力してください。', diameter.size);
       if (next == null) return;
       diameter.size = next.trim();
-      renderCaliberUI();
+      renderCaliberDiameterTabs();
+      refreshCaliberDetails();
       saveAppState();
     }));
     tools.appendChild(smallButton('この' + L.size + 'を削除', 'danger', () => {
-      if (!window.confirm(L.size + ' ' + sizeText(diameter.size) + ' のデータをすべて削除します。')) return;
+      if (!window.confirm(L.size + ' ' + withUnit(diameter.size || '?', profile.units.size) + ' のデータをすべて削除します。')) return;
       customer.diameters.splice(idx.diameter, 1);
       idx.diameter = Math.max(0, idx.diameter - 1);
-      renderCaliberUI();
+      renderCaliberDiameterTabs();
+      refreshCaliberDetails();
       saveAppState();
     }));
   }
@@ -2534,7 +2585,7 @@
       initialMonth: parseMonthValue(document.getElementById('caliberStartMonth').value),
       onApply: (dates, values) => {
         addCaliberDates(diameter, length, dates, values.qty || '', values.dateKind, values.otherDate);
-        renderCaliberUI();
+        refreshCaliberDetails();
         saveAppState();
         showStatus(sizeText + ' ' + L.item + (length || '未設定') + ' に ' + dates.length + '件追加しました。');
         return caliberGroupDates(diameter, length);
@@ -2569,7 +2620,7 @@
       return;
     }
     closeCaliberEntryEditor();
-    renderCaliberUI();
+    refreshCaliberDetails();
     saveAppState();
     showStatus('出荷日・納期・数量を変更しました。');
   }
@@ -2600,7 +2651,7 @@
       qty.value = item.qty;
       qty.placeholder = '数量';
       qty.inputMode = 'decimal';
-      qty.addEventListener('input', () => { item.qty = qty.value; saveAppState(); });
+      qty.addEventListener('input', () => { item.qty = qty.value; scheduleSave(); });
       chip.appendChild(qty);
 
       if (item.dueDate) {
@@ -2626,7 +2677,7 @@
       del.addEventListener('click', () => {
         const pos = diameter.items.indexOf(item);
         if (pos >= 0) diameter.items.splice(pos, 1);
-        renderCaliberUI();
+        refreshCaliberDetails();
         saveAppState();
       });
       chip.appendChild(del);
@@ -2662,9 +2713,9 @@
       // 入力中は再描画せず、確定時に同じ長さの行をまとめ直す
       lengthInput.addEventListener('input', () => {
         group.items.forEach(item => { item.length = lengthInput.value; });
-        saveAppState();
+        scheduleSave();
       });
-      lengthInput.addEventListener('change', () => { renderCaliberUI(); saveAppState(); });
+      lengthInput.addEventListener('change', () => { refreshCaliberDetails(); saveAppState(); });
 
       renderCaliberChips(tr.querySelector('.ship-entries'), diameter, group);
 
@@ -2679,7 +2730,7 @@
           const pos = diameter.items.indexOf(item);
           if (pos >= 0) diameter.items.splice(pos, 1);
         });
-        renderCaliberUI();
+        refreshCaliberDetails();
         saveAppState();
       });
 
@@ -2802,7 +2853,7 @@
     generic: '汎用集計表の全分類の明細を、表示日で判定します。表示の絞り込みにかかわらず削除対象になります。'
   };
 
-  function updateDisplayModeUI() {
+  function updateDisplayModeUI(restoredCustomer) {
     const mode = getDisplayMode();
     document.getElementById('deleteThroughScope').textContent = DELETE_THROUGH_SCOPE[mode];
     const chips = isCaliberChipView();
@@ -2816,13 +2867,13 @@
     // 出荷数量表と汎用集計表は同じ画面を共用するので、切り替えたら中身を描き直す
     document.querySelectorAll('[data-chip-only]').forEach(el => el.classList.toggle('hidden', !chips));
     if (mode === 'caliber' || mode === 'generic') renderCaliberUI();
+    if (restoredCustomer !== undefined) applySelect('caliberCustomer', restoredCustomer, '');
     if (chips) {
       generateCaliberChips();
     } else if (resultEl.querySelector('.caliber-chip-report')) {
       resultEl.textContent = 'まだ生成していません。';
       setResultTitle('');
     }
-    updatePrintFit();
   }
 
   function buildTimelineMonths(startMonth, count) {
@@ -2841,7 +2892,7 @@
   }
 
   function taskOccursInMonth(task, monthDate) {
-    const start = parseMonthValue(task.startMonth);
+    const start = task.start;
     if (!start) return false;
     const diff = (monthDate.getFullYear() - start.getFullYear()) * 12 + (monthDate.getMonth() - start.getMonth());
     if (diff < 0) return false;
@@ -2893,7 +2944,7 @@
   }
 
   /* ===== 月次出力 ===== */
-  function buildMonthlyMatrixTable(monthSlice, tasks) {
+  function prepareMonthlyItems(tasks) {
     const items = [];
     const itemMap = new Map();
     tasks.forEach((task, index) => {
@@ -2903,9 +2954,20 @@
         itemMap.set(key, item);
         items.push(item);
       }
-      itemMap.get(key).tasks.push(task);
+      itemMap.get(key).tasks.push({ ...task, start: parseMonthValue(task.startMonth) });
     });
+    items.forEach(item => {
+      item.qtyText = Array.from(new Set(item.tasks.map(task => task.qty).filter(Boolean))).join(' / ');
+      item.taskNames = item.tasks.map(task => task.taskName).filter(Boolean).join(' / ');
+      item.taskTitle = item.tasks
+        .filter(task => task.taskName || task.startMonth)
+        .map(task => (task.taskName || '(無題)') + ' (' + (task.startMonth || '開始月なし') + ' / ' + task.intervalMonths + 'ヶ月ごと)')
+        .join('\n');
+    });
+    return items;
+  }
 
+  function buildMonthlyMatrixTable(monthSlice, items) {
     const table = document.createElement('table');
     table.className = 'matrix';
 
@@ -2931,21 +2993,13 @@
 
       const qtyCell = document.createElement('td');
       qtyCell.className = 'qty-col';
-      const qtyList = [];
-      item.tasks.forEach(task => {
-        if (task.qty && qtyList.indexOf(task.qty) < 0) qtyList.push(task.qty);
-      });
-      qtyCell.textContent = qtyList.join(' / ');
+      qtyCell.textContent = item.qtyText;
       tr.appendChild(qtyCell);
 
       const infoCell = document.createElement('td');
       infoCell.className = 'due-col';
-      const taskNames = item.tasks.map(task => task.taskName).filter(Boolean);
-      infoCell.textContent = taskNames.join(' / ');
-      infoCell.title = item.tasks
-        .filter(task => task.taskName || task.startMonth)
-        .map(task => (task.taskName || '(無題)') + ' (' + (task.startMonth || '開始月なし') + ' / ' + task.intervalMonths + 'ヶ月ごと)')
-        .join('\n');
+      infoCell.textContent = item.taskNames;
+      infoCell.title = item.taskTitle;
       tr.appendChild(infoCell);
 
       monthSlice.forEach(monthDate => {
@@ -2974,12 +3028,13 @@
     if (!Number.isFinite(horizonMonths) || horizonMonths < 1) throw new Error('表示月数は1以上にしてください。');
     const months = buildTimelineMonths(startMonth, horizonMonths);
     const tasks = collectMaintenanceTasks();
+    const items = prepareMonthlyItems(tasks);
     const wrapMonths = Number(document.getElementById('printWrapMonths').value) || 0;
     const monthChunks = chunkList(months, wrapMonths);
 
     const stack = document.createElement('div');
     stack.className = 'matrix-stack';
-    monthChunks.forEach(slice => stack.appendChild(buildMonthlyMatrixTable(slice, tasks)));
+    monthChunks.forEach(slice => stack.appendChild(buildMonthlyMatrixTable(slice, items)));
     resultEl.innerHTML = '';
     resultEl.appendChild(stack);
     setResultTitle('');
@@ -3162,10 +3217,21 @@
       const dayEntries = byDate.get(iso) || [];
       if (!showEmptyDays && !dayEntries.length) return;
       shownDays += 1;
+      const dayBySize = new Map();
+      const otherEntries = [];
+      let dayTotal = 0;
       dayEntries.forEach(e => {
-        const key = mainSet.has(e.size || '') ? (e.size || '') : '__other__';
-        colTotals.set(key, (colTotals.get(key) || 0) + qtyNumber(e.qty));
-        grandTotal += qtyNumber(e.qty);
+        const size = e.size || '';
+        const key = mainSet.has(size) ? size : '__other__';
+        const qty = qtyNumber(e.qty);
+        colTotals.set(key, (colTotals.get(key) || 0) + qty);
+        dayTotal += qty;
+        grandTotal += qty;
+        if (!mainSet.has(size)) otherEntries.push(e);
+        else {
+          if (!dayBySize.has(size)) dayBySize.set(size, []);
+          dayBySize.get(size).push(e);
+        }
       });
 
       const tr = document.createElement('tr');
@@ -3181,19 +3247,18 @@
 
       const totalCell = document.createElement('td');
       totalCell.className = 'cal-total-col';
-      const dayTotal = dayEntries.reduce((sum, e) => sum + qtyNumber(e.qty), 0);
       totalCell.textContent = dayTotal ? withUnit(dayTotal, U.qty) : '';
       totalCell.title = dayEntries.length + '件';
       tr.appendChild(totalCell);
 
       mainSizes.forEach(size => {
         const td = document.createElement('td');
-        dayEntries.filter(e => (e.size || '') === size).forEach(e => td.appendChild(makeChip(e, false)));
+        (dayBySize.get(size) || []).forEach(e => td.appendChild(makeChip(e, false)));
         tr.appendChild(td);
       });
       if (hasOther) {
         const td = document.createElement('td');
-        dayEntries.filter(e => !mainSet.has(e.size || '')).forEach(e => td.appendChild(makeChip(e, true)));
+        otherEntries.forEach(e => td.appendChild(makeChip(e, true)));
         tr.appendChild(td);
       }
       tbody.appendChild(tr);
@@ -3466,7 +3531,7 @@
       if (diff) return diff;
       return String(a.date || '9999-99-99').localeCompare(String(b.date || '9999-99-99'));
     });
-    renderCaliberUI();
+    renderCaliberItems();
     saveAppState();
     const L = tabProfile().labels;
     showStatus(L.item + 'の小さい順に並べ替えました（' + L.date + 'は各行の中で日付順に並びます）。');
@@ -3581,7 +3646,7 @@
     let guard = 0;
     while (days.length < count && guard < 4000) {
       if (isWorkingDay(cur, skipWeekend, holidaySet)) days.push(new Date(cur));
-      cur = nextWorkingDay(cur, false, new Set());
+      cur.setDate(cur.getDate() + 1);
       guard += 1;
     }
     return days;
@@ -3624,7 +3689,7 @@
     return null;
   }
 
-  function buildMatrixTable(daySlice, orders, map, activePatternName, activeDraftSteps, skipWeekend, holidaySet) {
+  function buildMatrixTable(daySlice, orderRows) {
     const table = document.createElement('table');
     table.className = 'matrix';
 
@@ -3648,18 +3713,7 @@
     table.appendChild(thead);
 
     const tbody = document.createElement('tbody');
-    orders.forEach(order => {
-      const steps = order.patternName === activePatternName && activeDraftSteps.length
-        ? activeDraftSteps
-        : map[order.patternName];
-      const dueDates = Array.isArray(order.resolvedDueDates) ? order.resolvedDueDates : [order.dueDate];
-      const tasks = [];
-      if (Array.isArray(steps) && steps.length) {
-        dueDates.filter(Boolean).forEach(dueDate => {
-          calcOrderTasks(Object.assign({}, order, { dueDate }), steps, skipWeekend, holidaySet).forEach(t => tasks.push(t));
-        });
-      }
-
+    orderRows.forEach(({ order, tasks }) => {
       const tr = document.createElement('tr');
       const tName = document.createElement('td');
       tName.className = 'left-col';
@@ -3722,13 +3776,26 @@
     const timelineStart = timelineDays[0];
     const timelineEnd = timelineDays[timelineDays.length - 1];
     const orders = resolveOrdersForGenerate(sourceOrders, timelineStart, timelineEnd, skipWeekend, holidaySet);
+    const orderRows = orders.map(order => {
+      const steps = order.patternName === activePatternName && activeDraftSteps.length
+        ? activeDraftSteps
+        : map[order.patternName];
+      const dueDates = Array.isArray(order.resolvedDueDates) ? order.resolvedDueDates : [order.dueDate];
+      const tasks = [];
+      if (Array.isArray(steps) && steps.length) {
+        dueDates.filter(Boolean).forEach(dueDate => {
+          calcOrderTasks(Object.assign({}, order, { dueDate }), steps, skipWeekend, holidaySet).forEach(t => tasks.push(t));
+        });
+      }
+      return { order, tasks };
+    });
     const wrapDays = Number(document.getElementById('printWrapDays').value) || 0;
     const dayChunks = chunkList(timelineDays, wrapDays);
 
     const stack = document.createElement('div');
     stack.className = 'matrix-stack';
     dayChunks.forEach(slice => {
-      stack.appendChild(buildMatrixTable(slice, orders, map, activePatternName, activeDraftSteps, skipWeekend, holidaySet));
+      stack.appendChild(buildMatrixTable(slice, orderRows));
     });
 
     resultEl.innerHTML = '';
@@ -3838,7 +3905,25 @@
     };
   }
 
+  // 文字入力やスライダー操作は、連続した変更をまとめて一時保存する。
+  let pendingSave = null;
+  function scheduleSave() {
+    clearTimeout(pendingSave);
+    pendingSave = setTimeout(saveAppState, 200);
+  }
+
+  function flushPendingSave() {
+    if (pendingSave !== null) saveAppState();
+  }
+
+  function saveRows() {
+    updatePrintFit();
+    saveAppState();
+  }
+
   function saveAppState() {
+    clearTimeout(pendingSave);
+    pendingSave = null;
     appData.state = {
       settings: getSettingsState(),
       steps: collectStepsSafe(),
@@ -3848,7 +3933,6 @@
       genericCustomers: genericData
     };
     persistSessionCache();
-    updatePrintFit(); // 行数が変わると縦の収まりも変わるため
   }
 
   function loadAppState() {
@@ -3939,15 +4023,18 @@
 
     const restoredPatternName = resolveRestoredPatternName(s, state.steps);
     const canRestoreDraft = !!(s.activePatternName && s.activePatternName === restoredPatternName);
+    ordersTbody.replaceChildren();
     loadPatternIntoEditor(restoredPatternName, canRestoreDraft ? state.steps : null);
-    // 読み込んだ内容で置き換える（空なら空にして、後段で空行を1行足す）
-    ordersTbody.innerHTML = '';
-    if (Array.isArray(state.orders) && state.orders.length) {
-      state.orders.forEach(addOrderRow);
+    if (state.orders && state.orders.length) {
+      appendOrderRows(state.orders);
+    } else {
+      addOrderRow({ patternName: restoredPatternName || '標準' });
     }
     maintenanceTbody.innerHTML = '';
     if (Array.isArray(state.maintenanceTasks) && state.maintenanceTasks.length) {
       state.maintenanceTasks.forEach(addMaintenanceTaskRow);
+    } else {
+      addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
     }
     caliberData = normalizeCaliberData(state.caliberCustomers);
     genericData = normalizeCaliberData(state.genericCustomers);
@@ -3955,9 +4042,9 @@
     tabModeState.caliber.diameter = 0;
     tabModeState.generic.customer = 0;
     tabModeState.generic.diameter = 0;
-    renderCaliberUI();
-    applySelect('caliberCustomer', s.caliberCustomer, '');
-    updateDisplayModeUI();
+    if (!isAutoSizedMode()) refreshCaliberCustomerSelect();
+    updateDisplayModeUI(s.caliberCustomer || '');
+    applyPrintSettings();
   }
 
   function persistSessionCache() {
@@ -4040,36 +4127,33 @@
     showStatus('JSON保存しました: ' + fileName);
   }
 
-  function importJsonData(file) {
+  function readJsonFile(file, onData, errorLabel, readError) {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        const isLegacy = !parsed || typeof parsed.version !== 'number';
-        const data = normalizeImportedData(parsed);
-        savePatterns(data.patterns);
-        appData.state = data.state;
-
-        if (!Object.keys(loadPatterns()).length) savePatterns({ '標準': SAMPLE_STEPS });
-        restoreAppState();
-        const selectedName = document.getElementById('loadPattern').value;
-        applyPrintSettings();
-        if (!ordersTbody.querySelector('tr')) addOrderRow({ patternName: selectedName || '標準' });
-        if (!maintenanceTbody.querySelector('tr')) addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
-        updateDisplayModeUI();
-        saveAppState();
-        showStatus(isLegacy
-          ? '旧形式のJSONを読み込みました。数量・塗り方・枠内表示などの新項目は既定値で補完しています。'
-          : 'JSON読込しました。');
-        // 次に保存するとき同じ名前を使えるよう、読み込んだファイル名を欄に入れておく
-        document.getElementById('jsonFileName').value = sanitizeFileName(file.name);
-        saveAppState();
+        onData(JSON.parse(String(reader.result || '{}')));
       } catch (e) {
-        showStatus('JSON読込に失敗しました: ' + e.message, true);
+        showStatus(errorLabel + e.message, true);
       }
     };
-    reader.onerror = () => showStatus('JSONファイルの読込に失敗しました。', true);
+    reader.onerror = () => showStatus(readError, true);
     reader.readAsText(file);
+  }
+
+  function importJsonData(file) {
+    readJsonFile(file, parsed => {
+      const isLegacy = !parsed || typeof parsed.version !== 'number';
+      const data = normalizeImportedData(parsed);
+      appData.patterns = Object.keys(data.patterns).length ? data.patterns : { '標準': SAMPLE_STEPS };
+      appData.state = data.state;
+      restoreAppState();
+      showStatus(isLegacy
+        ? '旧形式のJSONを読み込みました。数量・塗り方・枠内表示などの新項目は既定値で補完しています。'
+        : 'JSON読込しました。');
+      // 次に保存するとき同じ名前を使えるよう、読み込んだファイル名を欄に入れておく
+      document.getElementById('jsonFileName').value = sanitizeFileName(file.name);
+      saveAppState();
+    }, 'JSON読込に失敗しました: ', 'JSONファイルの読込に失敗しました。');
   }
 
   function normalizeMergeDate(value) {
@@ -4108,45 +4192,34 @@
       showStatus('追加先の取引先タブを先に作成してください。', true);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const rows = mergeRowsFromJson(JSON.parse(String(reader.result || '{}')));
-        if (!rows.length) throw new Error('追加できる明細がありません。VBAで作成したJSONを選んでください。');
-        let added = 0;
-        let skipped = 0;
-        rows.forEach(row => {
-          if ((!row.shipDate && !row.dueDate) || !row.diameter || !row.length) {
-            skipped += 1;
-            return;
-          }
-          let diameter = target.diameters.find(d => String(d.size) === row.diameter);
-          if (!diameter) {
-            diameter = normalizeCaliberDiameter({ size: row.diameter });
-            target.diameters.push(diameter);
-          }
-          diameter.items.push(normalizeCaliberItem({
-            length: row.length,
-            qty: row.qty,
-            date: row.shipDate,
-            dueDate: row.dueDate
-          }));
-          added += 1;
-        });
-        if (!added) throw new Error('有効な明細がありません。納期・外径・長さを確認してください。');
-        renderCaliberUI();
-        saveAppState();
-        showStatus('取引先「' + (target.name || '(名称なし)') + '」へ ' + added + '件を追加しました。' + (skipped ? ' 読み飛ばし ' + skipped + '件。' : ''));
-      } catch (e) {
-        showStatus('JSON追加マージに失敗しました: ' + e.message, true);
-      }
-    };
-    reader.onerror = () => showStatus('追加するJSONファイルを読み込めませんでした。', true);
-    reader.readAsText(file);
-  }
-
-  function splitHolidayText(value) {
-    return String(value || '').split(/\n+/).map(v => v.trim()).filter(Boolean);
+    readJsonFile(file, parsed => {
+      const rows = mergeRowsFromJson(parsed);
+      if (!rows.length) throw new Error('追加できる明細がありません。VBAで作成したJSONを選んでください。');
+      let added = 0;
+      let skipped = 0;
+      rows.forEach(row => {
+        if ((!row.shipDate && !row.dueDate) || !row.diameter || !row.length) {
+          skipped += 1;
+          return;
+        }
+        let diameter = target.diameters.find(d => String(d.size) === row.diameter);
+        if (!diameter) {
+          diameter = normalizeCaliberDiameter({ size: row.diameter });
+          target.diameters.push(diameter);
+        }
+        diameter.items.push(normalizeCaliberItem({
+          length: row.length,
+          qty: row.qty,
+          date: row.shipDate,
+          dueDate: row.dueDate
+        }));
+        added += 1;
+      });
+      if (!added) throw new Error('有効な明細がありません。納期・外径・長さを確認してください。');
+      renderCaliberUI();
+      saveAppState();
+      showStatus('取引先「' + (target.name || '(名称なし)') + '」へ ' + added + '件を追加しました。' + (skipped ? ' 読み飛ばし ' + skipped + '件。' : ''));
+    }, 'JSON追加マージに失敗しました: ', '追加するJSONファイルを読み込めませんでした。');
   }
 
   function tabDataStats(list) {
@@ -4253,29 +4326,19 @@
   }
 
   function openSelectiveImportFile(file) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        selectiveImportData = normalizeImportedData(parsed);
-        selectiveImportSourceName = file.name || '';
-        document.getElementById('selectiveImportFileName').textContent = 'ファイル: ' + selectiveImportSourceName;
-        renderSelectiveImportDialog();
-        selectiveImportModal.classList.add('open');
-        selectiveImportModal.setAttribute('aria-hidden', 'false');
-      } catch (e) {
-        showStatus('JSONの内容確認に失敗しました: ' + e.message, true);
-      }
-    };
-    reader.onerror = () => showStatus('JSONファイルを読み込めませんでした。', true);
-    reader.readAsText(file);
+    readJsonFile(file, parsed => {
+      selectiveImportData = normalizeImportedData(parsed);
+      document.getElementById('selectiveImportFileName').textContent = 'ファイル: ' + (file.name || '');
+      renderSelectiveImportDialog();
+      selectiveImportModal.classList.add('open');
+      selectiveImportModal.setAttribute('aria-hidden', 'false');
+    }, 'JSONの内容確認に失敗しました: ', 'JSONファイルを読み込めませんでした。');
   }
 
   function closeSelectiveImport() {
     selectiveImportModal.classList.remove('open');
     selectiveImportModal.setAttribute('aria-hidden', 'true');
     selectiveImportData = null;
-    selectiveImportSourceName = '';
   }
 
   function uniquePatternName(base, map) {
@@ -4400,7 +4463,7 @@
       const current = modes.orders === 'replace' ? [] : collectOrdersForState().filter(order => !isBlankOrderData(order));
       const merged = appendUniqueNormalized(current, imported, normalizeOrder);
       ordersTbody.innerHTML = '';
-      merged.output.forEach(addOrderRow);
+      appendOrderRows(merged.output);
       messages.push('工程逆算注文 ' + merged.output.length + '件' + (merged.skipped ? '（重複除外 ' + merged.skipped + '件）' : ''));
     }
 
@@ -4436,29 +4499,11 @@
       messages.push('汎用表の項目名・単位');
     }
 
-    renderCaliberUI();
-    refreshOrderPatternOptions();
+    if (modes.caliber || modes.generic || modes.genericSettings) renderCaliberUI();
+    if (modes.orders || modes.maintenance) updatePrintFit();
     saveAppState();
     closeSelectiveImport();
     showStatus('選択したデータを読み込みました: ' + messages.join(' ／ '));
-  }
-
-  function profileForTransfer(mode) {
-    if (mode === 'caliber') return CALIBER_PROFILE;
-    return {
-      title: '汎用集計表',
-      labels: {
-        group: fieldText('genericGroupLabel', GENERIC_DEFAULTS.genericGroupLabel),
-        size: fieldText('genericSizeLabel', GENERIC_DEFAULTS.genericSizeLabel),
-        item: fieldText('genericItemLabel', GENERIC_DEFAULTS.genericItemLabel),
-        date: '日付'
-      },
-      units: {
-        size: { text: fieldText('genericSizeUnit', ''), pos: selectValue('genericSizeUnitPos', 'after') },
-        item: { text: fieldText('genericItemUnit', ''), pos: selectValue('genericItemUnitPos', 'after') },
-        qty: { text: fieldText('genericQtyUnit', ''), pos: selectValue('genericQtyUnitPos', 'after') }
-      }
-    };
   }
 
   function transferSourceData() {
@@ -4480,7 +4525,7 @@
   }
 
   function buildTransferOrders(values) {
-    const profile = profileForTransfer(transferSourceMode);
+    const profile = tabProfile(transferSourceMode);
     const source = transferSourceData();
     const index = tabModeState[transferSourceMode].customer;
     const groups = values.scope === 'current' ? (source[index] ? [source[index]] : []) : source;
@@ -4556,7 +4601,7 @@
       return;
     }
     transferSourceMode = mode;
-    const profile = profileForTransfer(mode);
+    const profile = tabProfile(mode);
     const source = transferSourceData();
     const active = source[tabModeState[mode].customer];
     document.getElementById('transferGroupText').textContent = profile.labels.group;
@@ -4587,6 +4632,12 @@
     return !normalized.itemName && !normalized.qty && !normalized.taskName && !normalized.startMonth;
   }
 
+  // 進捗は転送後に変わるため、同じ注文かどうかの判定から除く。
+  function transferOrderKey(order) {
+    return JSON.stringify([order.product.trim(), order.qty.trim(), order.dueDate,
+      order.patternName, order.schedule.mode]);
+  }
+
   function applyTransferToDaily() {
     const values = transferFormValues();
     if (!values.patternName || !loadPatterns()[values.patternName]) {
@@ -4603,29 +4654,43 @@
       return;
     }
 
-    let current = values.targetMode === 'replace' ? [] : collectOrdersForState().filter(order => !isBlankOrderData(order));
-    let added = 0;
+    const replace = values.targetMode === 'replace';
+    const seen = new Set();
+    const blankRows = [];
+    if (!replace) {
+      for (const tr of ordersTbody.rows) {
+        const order = readOrderRow(tr);
+        if (isBlankOrderData(order)) blankRows.push(tr);
+        else if (values.skipDuplicates) seen.add(transferOrderKey(order));
+      }
+    }
+    const additions = [];
     let duplicates = 0;
-    const seen = new Set(current.map(order => normalizedKey(normalizeOrder(order))));
     built.orders.forEach(order => {
-      const key = normalizedKey(order);
+      const key = values.skipDuplicates && transferOrderKey(order);
       if (values.skipDuplicates && seen.has(key)) {
         duplicates += 1;
         return;
       }
-      seen.add(key);
-      current.push(order);
-      added += 1;
+      if (values.skipDuplicates) seen.add(key);
+      additions.push(order);
     });
-    if (!added && values.targetMode !== 'replace') {
+    const added = additions.length;
+    if (!added && !replace) {
       showStatus('すべて同じ注文が登録済みのため、追加しませんでした。', true);
       return;
     }
 
-    ordersTbody.innerHTML = '';
-    current.forEach(addOrderRow);
+    if (replace) {
+      ordersTbody.replaceChildren();
+    } else if (blankRows.length) {
+      blankRows.forEach(row => row.remove());
+      refreshIndices(ordersTbody, '.order-index');
+    }
+    appendOrderRows(additions);
     document.getElementById('displayMode').value = 'daily';
     updateDisplayModeUI();
+    applyPrintSettings();
     closeTransferDialog();
     saveAppState();
     showStatus('工程逆算へ ' + added + '件転送しました。' +
@@ -4634,11 +4699,11 @@
   }
 
   /* ===== イベント登録 ===== */
-  document.getElementById('addStep').addEventListener('click', () => { addStepRow(); renderLegend(); saveAppState(); });
+  document.getElementById('addStep').addEventListener('click', () => { addStepRow(); renderLegend(true); saveAppState(); });
   document.getElementById('applySample').addEventListener('click', () => {
     stepsTbody.innerHTML = '';
     SAMPLE_STEPS.forEach(addStepRow);
-    renderLegend();
+    renderLegend(true);
     saveAppState();
   });
 
@@ -4677,19 +4742,19 @@
     saveAppState();
   });
 
-  document.getElementById('addOrder').addEventListener('click', () => { addOrderRow(); saveAppState(); });
+  document.getElementById('addOrder').addEventListener('click', () => { addOrderRow(); saveRows(); });
   document.getElementById('sortOrders').addEventListener('click', sortOrdersByDueDate);
   document.getElementById('clearOrders').addEventListener('click', () => {
     if (!window.confirm('登録済みの注文をすべて削除します。本当にいいですか？')) return;
     ordersTbody.innerHTML = '';
     addOrderRow({ patternName: document.getElementById('loadPattern').value || '標準' });
     showStatus('注文をクリアしました。');
-    saveAppState();
+    saveRows();
   });
 
   document.getElementById('addMaintenanceTask').addEventListener('click', () => {
     addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
-    saveAppState();
+    saveRows();
   });
   document.getElementById('sortMaintenanceTasks').addEventListener('click', sortMaintenanceByStartMonth);
 
@@ -4715,7 +4780,7 @@
     maintenanceTbody.innerHTML = '';
     addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
     showStatus('メンテナンスタスクをクリアしました。');
-    saveAppState();
+    saveRows();
   });
 
   function deleteDataThroughDate() {
@@ -4771,7 +4836,7 @@
       renderCaliberUI();
     }
 
-    saveAppState();
+    saveRows();
     const summary = cutoff + ' までの対象 ' + deletions.length + '件を削除しました。';
     try {
       generate();
@@ -4787,36 +4852,21 @@
   document.getElementById('generate').addEventListener('click', () => {
     try { generate(); } catch (e) { showStatus(e.message, true); }
   });
-  document.getElementById('importJson').addEventListener('click', () => {
-    document.getElementById('jsonFileInput').click();
-  });
-  document.getElementById('selectiveImportJson').addEventListener('click', () => {
-    document.getElementById('selectiveJsonFileInput').click();
-  });
-  document.getElementById('mergeJson').addEventListener('click', () => {
-    document.getElementById('mergeJsonFileInput').click();
-  });
-  document.getElementById('jsonFileName').addEventListener('input', saveAppState);
+  function bindJsonInput(buttonId, inputId, onFile) {
+    const input = document.getElementById(inputId);
+    document.getElementById(buttonId).addEventListener('click', () => input.click());
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (file) onFile(file);
+    });
+  }
+  bindJsonInput('importJson', 'jsonFileInput', importJsonData);
+  bindJsonInput('selectiveImportJson', 'selectiveJsonFileInput', openSelectiveImportFile);
+  bindJsonInput('mergeJson', 'mergeJsonFileInput', mergeConvertedJson);
+  document.getElementById('jsonFileName').addEventListener('input', scheduleSave);
   document.getElementById('exportJson').addEventListener('click', () => {
     try { exportJsonData(); } catch (e) { showStatus(e.message, true); }
-  });
-  document.getElementById('jsonFileInput').addEventListener('change', e => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    importJsonData(file);
-    e.target.value = '';
-  });
-  document.getElementById('selectiveJsonFileInput').addEventListener('change', e => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    openSelectiveImportFile(file);
-    e.target.value = '';
-  });
-  document.getElementById('mergeJsonFileInput').addEventListener('change', e => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    mergeConvertedJson(file);
-    e.target.value = '';
   });
 
   document.getElementById('saveCaliberEntry').addEventListener('click', saveCaliberEntryEditor);
@@ -4830,7 +4880,6 @@
   document.getElementById('cancelTransfer').addEventListener('click', closeTransferDialog);
   ['transferScope', 'transferPattern', 'transferTargetMode', 'transferDueOnly', 'transferUseGroup', 'transferUseSize', 'transferUseItem', 'transferPrefix', 'transferSkipDuplicates'].forEach(id => {
     document.getElementById(id).addEventListener('input', updateTransferPreview);
-    document.getElementById(id).addEventListener('change', updateTransferPreview);
   });
   transferModal.addEventListener('click', e => {
     if (e.target === transferModal) closeTransferDialog();
@@ -4861,17 +4910,18 @@
     applyPrintSettings(); // モードで有効な印刷指定が変わる（stack-per-page など）
     saveAppState();
   });
-  ['startDate', 'horizonDays', 'holidayList', 'monthlyStartMonth', 'horizonMonths'].forEach(id => {
-    document.getElementById(id).addEventListener('input', () => { saveAppState(); updatePrintFit(); });
+  ['startDate', 'holidayList', 'monthlyStartMonth'].forEach(id => {
+    document.getElementById(id).addEventListener('input', scheduleSave);
+  });
+  ['horizonDays', 'horizonMonths'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => { updatePrintFit(); scheduleSave(); });
   });
   document.getElementById('addHoliday').addEventListener('click', addHolidayFromPicker);
   document.getElementById('addHolidayBulk').addEventListener('click', openHolidayCalendar);
   document.getElementById('sortHolidays').addEventListener('click', () => {
     const area = document.getElementById('holidayList');
-    const before = area.value.split(/\n+/).map(v => v.trim()).filter(Boolean);
-    const list = [];
-    before.forEach(v => { if (list.indexOf(v) < 0) list.push(v); });
-    list.sort();
+    const before = splitHolidayText(area.value);
+    const list = Array.from(new Set(before)).sort();
     area.value = list.join('\n');
     saveAppState();
     showStatus('休日を日付順に整理しました（' + list.length + '日 / 重複 ' + (before.length - list.length) + '件を削除）。');
@@ -4889,7 +4939,7 @@
       return;
     }
     diameter.items.push({ length: '', qty: '', date: '', dueDate: '' });
-    renderCaliberUI();
+    refreshCaliberDetails();
     saveAppState();
   });
   document.getElementById('caliberSortItems').addEventListener('click', sortCaliberItems);
@@ -4915,7 +4965,7 @@
       initialMonth: parseMonthValue(document.getElementById('caliberStartMonth').value),
       onApply: (dates, values) => {
         addCaliberDates(diameter, values.length || '', dates, values.qty || '', values.dateKind, values.otherDate);
-        renderCaliberUI();
+        refreshCaliberDetails();
         saveAppState();
         showStatus(sizeText + ' に ' + dates.length + '件追加しました。');
         return diameter.items.map(i => i.date || i.dueDate).filter(Boolean);
@@ -4923,10 +4973,11 @@
     });
   });
   ['caliberStartMonth', 'caliberMonths', 'caliberMaxCols'].forEach(id => {
-    document.getElementById(id).addEventListener('input', saveAppState);
+    document.getElementById(id).addEventListener('input', scheduleSave);
   });
   document.getElementById('caliberView').addEventListener('change', () => {
     updateDisplayModeUI();
+    updatePrintFit();
     if (!isCaliberChipView()) {
       try { generateCaliber(); } catch (e) { showStatus(e.message, true); }
     }
@@ -4935,7 +4986,7 @@
   ['caliberChipStart', 'caliberChipEnd', 'caliberChipOrder', 'caliberChipMonthly', 'caliberChipMonthlyFrom'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => {
       generateCaliberChips();
-      saveAppState();
+      scheduleSave();
     });
   });
   document.getElementById('caliberChipPresets').addEventListener('click', event => {
@@ -4962,7 +5013,7 @@
   const GENERIC_FIELD_IDS = Object.keys(GENERIC_DEFAULTS);
   GENERIC_FIELD_IDS.forEach(id => {
     const el = document.getElementById(id);
-    el.addEventListener('input', () => { applyTabModeLabels(); saveAppState(); });
+    el.addEventListener('input', () => { applyTabModeLabels(); scheduleSave(); });
     el.addEventListener('change', () => { renderCaliberUI(); saveAppState(); });
   });
   document.getElementById('genericResetLabels').addEventListener('click', () => {
@@ -4977,7 +5028,7 @@
   document.getElementById('skipWeekend').addEventListener('change', saveAppState);
 
   ['printCellWidth', 'printHeadHeight', 'printHeadFontSize', 'printBodyHeight', 'printBodyFontSize', 'caliberChipQtySize', 'caliberChipDateSize', 'caliberChipQtyColor', 'caliberChipDateColor', 'printLeftCol', 'printQtyCol', 'printDueCol', 'printMargin', 'printSafety'].forEach(id => {
-    document.getElementById(id).addEventListener('input', () => { applyPrintSettings(); saveAppState(); });
+    document.getElementById(id).addEventListener('input', () => { applyPrintSettings(); scheduleSave(); });
   });
   ['printPaper', 'printColorMode', 'printWrapDays', 'printWrapMonths', 'caliberChipLineWidth'].forEach(id => {
     document.getElementById(id).addEventListener('change', () => { applyPrintSettings(); saveAppState(); });
@@ -5016,12 +5067,12 @@
   window.addEventListener('resize', closeColorPresets);
   window.addEventListener('scroll', closeColorPresets, true);
 
-  /* ===== 初期化 ===== */
-  const today = new Date();
-  document.getElementById('startDate').value = toISO(today);
-  document.getElementById('monthlyStartMonth').value = monthValue(today);
-  document.getElementById('caliberStartMonth').value = monthValue(today);
+  window.addEventListener('pagehide', flushPendingSave);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushPendingSave();
+  });
 
+  /* ===== 初期化 ===== */
   buildColorPresetGrid();
   setupCollapsibleCards();
   const restoredFromSession = restoreSessionCache();
@@ -5032,10 +5083,6 @@
     savePatterns(defaultMap);
   }
   restoreAppState();
-  applyPrintSettings();
-  if (!ordersTbody.querySelector('tr')) addOrderRow({ patternName: '標準' });
-  if (!maintenanceTbody.querySelector('tr')) addMaintenanceTaskRow({ startMonth: document.getElementById('monthlyStartMonth').value });
-  // syncCustomers / renderCaliberUI / updateDisplayModeUI は restoreAppState 内で実行済み
   saveAppState();
   if (restoredFromSession) showStatus('ページ再読込のため一時キャッシュを復元しました。確定保存はJSON保存を使ってください。');
 })();
