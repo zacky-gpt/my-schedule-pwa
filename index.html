@@ -2625,6 +2625,28 @@
     showStatus('出荷日・納期・数量を変更しました。');
   }
 
+  function removeShipmentEntries(diameter, removed) {
+    const keepLengths = tabMode() === 'caliber';
+    const remainingLengths = new Set();
+    if (keepLengths) {
+      for (const item of diameter.items) {
+        if (!removed.has(item)) remainingLengths.add(item.length);
+      }
+    }
+
+    const remaining = [];
+    for (const item of diameter.items) {
+      if (!removed.has(item)) {
+        remaining.push(item);
+      } else if (keepLengths && item.length && !remainingLengths.has(item.length)) {
+        // 最後の明細を消した長さは「＋日付」で再利用できる空行に戻す。
+        remaining.push(normalizeCaliberItem({ length: item.length }));
+        remainingLengths.add(item.length);
+      }
+    }
+    diameter.items = remaining;
+  }
+
   function renderCaliberChips(box, diameter, group) {
     box.innerHTML = '';
     const dated = group.items.filter(item => item.date || item.dueDate);
@@ -2673,10 +2695,9 @@
       del.type = 'button';
       del.className = 'danger chip-del';
       del.textContent = '×';
-      del.title = item.date + ' を削除';
+      del.title = (item.date || item.dueDate) + ' の明細を削除';
       del.addEventListener('click', () => {
-        const pos = diameter.items.indexOf(item);
-        if (pos >= 0) diameter.items.splice(pos, 1);
+        removeShipmentEntries(diameter, new Set([item]));
         refreshCaliberDetails();
         saveAppState();
       });
@@ -2723,9 +2744,11 @@
         const last = group.items[group.items.length - 1];
         openCaliberDateCalendar(diameter, lengthInput.value, last ? last.qty : '');
       });
-      tr.querySelector('.caliber-del').addEventListener('click', () => {
-        if (group.items.some(i => i.date) &&
-            !window.confirm(L.item + ' ' + (group.length || '未設定') + ' のデータ（' + group.items.filter(i => i.date).length + '件）をすべて削除します。')) return;
+      const deleteRow = tr.querySelector('.caliber-del');
+      deleteRow.title = L.item + 'の行ごと削除';
+      deleteRow.addEventListener('click', () => {
+        const count = group.items.filter(i => i.date || i.dueDate).length;
+        if (count && !window.confirm(L.item + ' ' + (group.length || '未設定') + ' の行と明細（' + count + '件）をすべて削除します。')) return;
         group.items.forEach(item => {
           const pos = diameter.items.indexOf(item);
           if (pos >= 0) diameter.items.splice(pos, 1);
@@ -4794,6 +4817,7 @@
 
     const mode = getDisplayMode();
     const deletions = [];
+    let count = 0;
     const scheduleRows = mode === 'daily' || mode === 'monthly';
     if (scheduleRows) {
       const daily = mode === 'daily';
@@ -4805,14 +4829,19 @@
         const value = row.querySelector(selector).value;
         if (value.length === limit.length && value <= limit) deletions.push(() => row.remove());
       }
+      count = deletions.length;
     } else {
       const holidaySet = parseHolidaySet();
       tabData().forEach(customer => {
         customer.diameters.forEach(diameter => {
-          const items = diameter.items;
-          for (let index = items.length - 1; index >= 0; index--) {
-            const date = normalizeMergeDate(caliberDisplayDate(items[index], holidaySet));
-            if (date && date <= cutoff) deletions.push(() => items.splice(index, 1));
+          const removed = new Set();
+          for (const item of diameter.items) {
+            const date = normalizeMergeDate(caliberDisplayDate(item, holidaySet));
+            if (date && date <= cutoff) removed.add(item);
+          }
+          if (removed.size) {
+            count += removed.size;
+            deletions.push(() => removeShipmentEntries(diameter, removed));
           }
         });
       });
@@ -4823,7 +4852,7 @@
       return;
     }
     if (!window.confirm(DELETE_THROUGH_SCOPE[mode] + '\n' + cutoff +
-      ' までの対象 ' + deletions.length + '件を削除します。よろしいですか？')) return;
+      ' までの対象 ' + count + '件を削除します。よろしいですか？')) return;
 
     deletions.forEach(remove => remove());
     if (mode === 'daily') {
@@ -4837,7 +4866,7 @@
     }
 
     saveRows();
-    const summary = cutoff + ' までの対象 ' + deletions.length + '件を削除しました。';
+    const summary = cutoff + ' までの対象 ' + count + '件を削除しました。';
     try {
       generate();
       showStatus(summary);
